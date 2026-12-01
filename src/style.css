@@ -116,3 +116,5 @@ em { color: var(--muted); font-style: normal; }
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
   }
 }
+
+#panel #legend-note { font-size: 10.5px; line-height: 1.35; margin-top: 6px; }

@@ -135,6 +135,28 @@ export class HexMap {
       this.mesh.setColorAt(i, color);
     }
     this.mesh.instanceColor!.needsUpdate = true;
+    this.terrainColors = new Float32Array(this.mesh.instanceColor!.array);
+  }
+
+  private terrainColors: Float32Array | null = null;
+
+  /** Back to land-cover colours. */
+  showTerrain(): void {
+    if (!this.terrainColors) return;
+    (this.mesh.instanceColor!.array as Float32Array).set(this.terrainColors);
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
+
+  /** Recolour every hex (overlay modes). `colorOf` returns a CSS colour. */
+  paint(colorOf: (row: HexRow, i: number) => string): void {
+    const cache = new Map<string, THREE.Color>();
+    for (let i = 0; i < this.rows.length; i++) {
+      const css = colorOf(this.rows[i], i);
+      let c = cache.get(css);
+      if (!c) cache.set(css, (c = new THREE.Color(css)));
+      this.mesh.setColorAt(i, c);
+    }
+    this.mesh.instanceColor!.needsUpdate = true;
   }
 
   setExaggeration(exaggeration: number): void {

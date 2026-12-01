@@ -22,6 +22,10 @@
         </select>
       </label>
       <label>
+        <span>Color dels hexàgons <em>/ Colour hexes by</em></span>
+        <select id="overlay"></select>
+      </label>
+      <label>
         <span>Cerca un municipi <em>/ Find a municipality</em></span>
         <input id="search" type="search" list="muni-list" placeholder="p. ex. Puigdàlber" autocomplete="off" disabled />
         <datalist id="muni-list"></datalist>
@@ -35,8 +39,9 @@
         <div id="layers"></div>
       </details>
       <details id="legend-box" open>
-        <summary>Coberta del sòl <em>/ Land cover</em></summary>
+        <summary id="legend-title">Coberta del sòl <em>/ Land cover</em></summary>
         <ul id="legend"></ul>
+        <p id="legend-note" hidden></p>
       </details>
       <p id="hover">&nbsp;</p>
       <p id="status">Carregant… <em>/ Loading…</em></p>

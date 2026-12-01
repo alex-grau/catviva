@@ -9,6 +9,7 @@ import {
   type BoundaryFile, type RiversFile, type WaterFile,
 } from './layers.ts';
 import { MunicipalityIndex, municipalityPanel, type MunicipalitiesFile, type Municipality } from './municipalities.ts';
+import { OVERLAYS, type OverlayDef, type OverlayData, type Bin } from './overlays.ts';
 
 interface Source {
   name: string;
@@ -33,6 +34,9 @@ const layersEl = $<HTMLElement>('layers');
 const muniEl = $<HTMLElement>('muni');
 const muniBody = $<HTMLElement>('muni-body');
 const searchInput = $<HTMLInputElement>('search');
+const overlaySelect = $<HTMLSelectElement>('overlay');
+const legendTitle = $<HTMLElement>('legend-title');
+const legendNote = $<HTMLElement>('legend-note');
 const muniList = $<HTMLDataListElement>('muni-list');
 
 // --- Scene ---------------------------------------------------------------
@@ -91,9 +95,53 @@ function renderLegend(): void {
     $<HTMLDetailsElement>('legend-box').open = false;
     $<HTMLDetailsElement>('layers-box').open = false;
   }
-  legendEl.innerHTML = Object.values(TERRAIN_STYLE)
-    .map((s) => `<li><i style="background:${s.color}"></i><span>${s.ca} <em>/ ${s.en}</em></span></li>`)
+  showLegend(null, []);
+}
+
+/** Legend for the land-cover colours (overlay = null) or for an overlay. */
+function showLegend(o: OverlayDef | null, bins: Bin[], note = ''): void {
+  const items = o ? bins.map((b) => ({ color: b.color, ca: b.label, en: '' })) : Object.values(TERRAIN_STYLE);
+  legendTitle.innerHTML = o ? `${o.ca} <em>/ ${o.en}</em>` : 'Coberta del sòl <em>/ Land cover</em>';
+  legendEl.innerHTML = items
+    .map((s) => `<li><i style="background:${s.color}"></i><span>${s.ca}${s.en ? ` <em>/ ${s.en}</em>` : ''}</span></li>`)
     .join('');
+  legendNote.innerHTML = note;
+  legendNote.hidden = !note;
+}
+
+// --- Overlays ----------------------------------------------------------------
+let overlay: { def: OverlayDef; bins: Bin[]; data: OverlayData } | null = null;
+let decoBeforeOverlay: boolean | null = null; // restore the user's choice later
+
+async function applyOverlay(): Promise<void> {
+  const def = OVERLAYS.find((o) => o.id === overlaySelect.value) ?? null;
+  if (!def) {
+    overlay = null;
+    hexMap?.showTerrain();
+    showLegend(null, []);
+    if (decoBeforeOverlay !== null) {
+      decoInput.checked = decoBeforeOverlay;
+      decoBeforeOverlay = null;
+      if (decorations) decorations.group.visible = decoInput.checked;
+    }
+    renderAttributionNow();
+    return;
+  }
+  const [muni, water] = await Promise.all([
+    fetchJson<MunicipalitiesFile>('data/municipalities.json'),
+    def.needs === 'water' ? fetchJson<WaterFile>('data/water.json') : Promise.resolve(null),
+  ]);
+  if (overlaySelect.value !== def.id || !hexMap) return; // changed while loading
+  const data: OverlayData = { muni, byCode: new Map(muni.municipalities.map((m) => [m.code, m])), water };
+  const bins = def.bins(data);
+  overlay = { def, bins, data };
+  hexMap.paint((row) => def.hex(row, data, bins).color);
+  showLegend(def, bins, def.note(data));
+  // Decorations hide the colours; switch them off while an overlay is shown.
+  if (decoBeforeOverlay === null) decoBeforeOverlay = decoInput.checked;
+  decoInput.checked = false;
+  if (decorations) decorations.group.visible = false;
+  renderAttributionNow();
 }
 
 // Each file is fetched once and shared (e.g. the municipality boundaries are
@@ -152,6 +200,7 @@ async function loadRes(res: number): Promise<void> {
   for (const l of LAYERS) l.built = null; // heights depend on the hex map
   await refreshLayers();
   if (selected) outlineSelection(selected.code); // rebuild on the new hexes
+  if (overlay) await applyOverlay(); // repaint the new hexes
   statusEl.innerHTML = `${data.cells.length.toLocaleString('ca')} hexàgons <em>/ hexagons</em>`;
 }
 
@@ -236,7 +285,12 @@ async function refreshLayers(): Promise<void> {
       l.built = null;
     }
   }
-  renderAttribution([...baseFiles, ...muniFiles, ...LAYERS.filter((l) => l.on).map((l) => l.file)]);
+  renderAttributionNow();
+}
+
+function renderAttributionNow(): void {
+  const overlayFiles = overlay?.def.needs === 'water' ? ['water.json'] : [];
+  renderAttribution([...baseFiles, ...muniFiles, ...overlayFiles, ...LAYERS.filter((l) => l.on).map((l) => l.file)]);
 }
 
 /** Drop every built layer (before the hex map is replaced). */
@@ -373,7 +427,14 @@ exagInput.addEventListener('input', () => {
   for (const l of LAYERS) l.built?.setExaggeration(Number(exagInput.value));
   selectionLine?.setExaggeration(Number(exagInput.value));
 });
+overlaySelect.innerHTML =
+  '<option value="terrain">Coberta del sòl / Land cover</option>' +
+  OVERLAYS.map((o) => `<option value="${o.id}">${o.ca} / ${o.en}</option>`).join('');
+overlaySelect.addEventListener('change', () => {
+  applyOverlay().catch(showError);
+});
 decoInput.addEventListener('change', () => {
+  if (overlay) decoBeforeOverlay = null; // the user decided; don't restore later
   if (decorations) decorations.group.visible = decoInput.checked;
 });
 resSelect.addEventListener('change', () => {
@@ -423,8 +484,12 @@ function updateHover(): void {
   const cover = lc
     ? `${lc.name} <em>(MCSC ${lc.code})</em>`
     : 'Sense dades <em>/ No data</em>';
+  // In an overlay, say what colours this hex (its centre's municipality, or
+  // its reservoir), which can differ from the municipality under the pointer.
+  const ov = overlay ? overlay.def.hex(hexMap.rows[hit.instanceId], overlay.data, overlay.bins).text : null;
   hoverEl.innerHTML =
     (mname ? `<b>${mname}</b><br>` : '') +
+    (overlay && ov ? `${overlay.def.ca} <em>/ ${overlay.def.en}</em> — ${ov}<br>` : '') +
     `Altitud <em>/ Elevation</em>: ${mean} m (${min}–${max} m)<br>` +
     `Coberta dominant <em>/ Main land cover</em>: ${cover}`;
 }
@@ -435,7 +500,20 @@ function showError(err: unknown): void {
 }
 
 // Dev-only handle for debugging the view from the browser console.
-if (import.meta.env.DEV) Object.assign(window, { __cv: { camera, controls, project, renderer, scene, getSea: () => sea } });
+if (import.meta.env.DEV) Object.assign(window, { __cv: { camera, controls, project, renderer, scene, getSea: () => sea, getHexMap: () => hexMap,
+  probe: (x: number, y: number) => {
+    const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = hexMap ? raycaster.intersectObject(hexMap.mesh, false) : [];
+    const bs = hexMap?.mesh.boundingSphere;
+    const gbs = hexMap?.mesh.geometry.boundingSphere;
+    return {
+      n: hits.length, id: hits[0]?.instanceId, origin: raycaster.ray.origin.toArray(), dir: raycaster.ray.direction.toArray(),
+      sphere: bs ? [bs.center.toArray(), bs.radius, raycaster.ray.intersectsSphere(bs)] : null,
+      geomSphere: gbs ? [gbs.center.toArray(), gbs.radius] : null,
+      near: raycaster.near, far: raycaster.far, layers: raycaster.layers.mask, meshLayers: hexMap?.mesh.layers.mask,
+    };
+  } } });
 
 function frame(): void {
   updateFlight();
