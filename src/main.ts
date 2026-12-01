@@ -40,6 +40,15 @@ const overlaySelect = $<HTMLSelectElement>('overlay');
 const legendTitle = $<HTMLElement>('legend-title');
 const legendNote = $<HTMLElement>('legend-note');
 const muniList = $<HTMLDataListElement>('muni-list');
+const menuBtn = $<HTMLButtonElement>('menu-btn');
+const infoEl = $<HTMLElement>('info');
+const infoText = $<HTMLElement>('info-text');
+const infoMore = $<HTMLButtonElement>('info-more');
+
+// Compact layout: narrow screens, or short ones (landscape phones). Keep in
+// step with the media query in style.css.
+const compactQuery = window.matchMedia('(max-width: 767px), (max-height: 500px)');
+const isCompact = (): boolean => compactQuery.matches;
 
 // --- Scene ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -95,7 +104,7 @@ let decorations: Decorations | null = null;
 
 function renderLegend(): void {
   // Start collapsed on phones so the legend doesn't cover the map.
-  if (window.innerWidth < 600) {
+  if (isCompact()) {
     $<HTMLDetailsElement>('legend-box').open = false;
     $<HTMLDetailsElement>('layers-box').open = false;
   }
@@ -178,7 +187,7 @@ function renderAttribution(files: string[]): void {
     const full = list
       .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a> (${s.publisher}, ${s.licence})`)
       .join(' · ');
-    if (window.innerWidth < 600) {
+    if (isCompact()) {
       // Phones: one line naming every publisher; tap for the full list.
       const pubs = [...new Set(list.map((s) => s.publisher.match(/\(([^)]+)\)$/)?.[1] ?? s.publisher))];
       const open = attributionEl.querySelector('details')?.open ? ' open' : '';
@@ -369,11 +378,29 @@ function outlineSelection(code: string): void {
   scene.add(selectionLine.object);
 }
 
-function select(code: string | null, fly = false): void {
+/** Show the figures panel (a side panel on desktop, a bottom sheet when compact). */
+function showMuniSheet(): void {
+  if (!selected || !muniData) return;
+  muniBody.innerHTML = municipalityPanel(selected, muniData);
+  muniEl.hidden = false;
+  muniEl.scrollTop = 0;
+  document.body.classList.add('muni-open');
+  updateInfoMore();
+}
+/** Hide the figures panel but keep the place selected. */
+function closeMuniSheet(): void {
+  muniEl.hidden = true;
+  document.body.classList.remove('muni-open');
+  updateInfoMore();
+}
+
+/** `sheet`: open the figures panel. On a compact screen a tap passes false and
+ *  shows only the small place card, with a button for the full figures. */
+function select(code: string | null, fly = false, sheet = true): void {
   const m = code ? muniByCode.get(code) ?? null : null;
   selected = m;
   if (!m || !muniData) {
-    muniEl.hidden = true;
+    closeMuniSheet();
     if (selectionLine) {
       scene.remove(selectionLine.object);
       selectionLine.dispose();
@@ -381,10 +408,9 @@ function select(code: string | null, fly = false): void {
     }
     return;
   }
-  muniBody.innerHTML = municipalityPanel(m, muniData);
-  muniEl.hidden = false;
-  muniEl.scrollTop = 0;
   outlineSelection(m.code);
+  if (sheet) showMuniSheet();
+  else closeMuniSheet();
   if (fly) flyTo(m.code);
 }
 
@@ -420,14 +446,60 @@ function municipalityAt(ndc: THREE.Vector2): string | null {
   return muniIndex.find(lon, lat);
 }
 
-$<HTMLButtonElement>('muni-close').addEventListener('click', () => select(null));
+// Desktop: × deselects. Compact: × closes the sheet, the place stays selected.
+$<HTMLButtonElement>('muni-close').addEventListener('click', () => (isCompact() ? closeMuniSheet() : select(null)));
 searchInput.addEventListener('change', () => {
   const q = searchInput.value.trim().toLocaleLowerCase('ca');
   const m = muniData?.municipalities.find((x) => x.name.toLocaleLowerCase('ca') === q);
   if (m) {
+    setPanelOpen(false); // one sheet at a time
     select(m.code, true);
     searchInput.blur();
   }
+});
+
+// --- Compact layout: floating menu, bottom sheets, place card ---------------
+function setPanelOpen(open: boolean): void {
+  const on = open && isCompact();
+  document.body.classList.toggle('panel-open', on);
+  menuBtn.setAttribute('aria-expanded', String(on));
+}
+menuBtn.addEventListener('click', () => {
+  if (!document.body.classList.contains('panel-open')) closeMuniSheet(); // one sheet at a time
+  setPanelOpen(!document.body.classList.contains('panel-open'));
+});
+$<HTMLButtonElement>('panel-close').addEventListener('click', () => setPanelOpen(false));
+$<HTMLElement>('scrim').addEventListener('pointerdown', () => {
+  setPanelOpen(false);
+  closeMuniSheet();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !isCompact()) return;
+  setPanelOpen(false);
+  closeMuniSheet();
+});
+compactQuery.addEventListener('change', () => {
+  setPanelOpen(false); // start collapsed after a rotation or resize
+  // Leaving compact: the figures panel is a side panel again, so show it.
+  if (!isCompact() && selected && muniEl.hidden) showMuniSheet();
+  renderAttributionNow();
+});
+
+function updateInfoMore(): void {
+  infoMore.hidden = !(selected && muniEl.hidden);
+}
+/** Place info: shown in the panel (desktop) and in the small card (compact). */
+function setHover(html: string): void {
+  hoverEl.innerHTML = html;
+  const blank = html === '&nbsp;';
+  infoText.innerHTML = blank ? '' : html;
+  infoEl.hidden = blank;
+  updateInfoMore();
+}
+infoMore.addEventListener('click', showMuniSheet);
+$<HTMLButtonElement>('info-close').addEventListener('click', () => {
+  setHover('&nbsp;');
+  select(null);
 });
 
 // A click is a press and release without dragging (dragging orbits the map).
@@ -442,7 +514,17 @@ canvas.addEventListener('pointerup', (e) => {
   down = null;
   if (moved > 6 || !quick) return;
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  select(municipalityAt(ndc));
+  if (isCompact()) {
+    // Touch has no hover: fill the place card from the tapped point.
+    pointer.copy(ndc);
+    clientX = e.clientX;
+    clientY = e.clientY;
+    pointerDirty = true;
+    if (reservoirs && reservoirs.pick(e.clientX, e.clientY, camera, window.innerWidth, window.innerHeight, PICK_PX_TOUCH) >= 0) return;
+    select(municipalityAt(ndc), false, false);
+  } else {
+    select(municipalityAt(ndc));
+  }
 });
 
 // --- UI ------------------------------------------------------------------
@@ -481,7 +563,10 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDirty = false;
 let clientX = 0, clientY = 0;
+const PICK_PX = 10;
+const PICK_PX_TOUCH = 18; // bigger target for fingers
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return; // touch drags orbit the map; taps fill the card
   clientX = e.clientX;
   clientY = e.clientY;
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -492,20 +577,22 @@ function updateHover(): void {
   if (!pointerDirty || !hexMap) return;
   pointerDirty = false;
   // Reservoir dots are drawn on top, so they win over the hex underneath.
-  const ri = reservoirs ? reservoirs.pick(clientX, clientY, camera, window.innerWidth, window.innerHeight) : -1;
+  const ri = reservoirs
+    ? reservoirs.pick(clientX, clientY, camera, window.innerWidth, window.innerHeight, isCompact() ? PICK_PX_TOUCH : PICK_PX)
+    : -1;
   if (reservoirs && ri >= 0) {
     const r = reservoirs.items[ri];
     const a = r.aca;
-    hoverEl.innerHTML = a && a.percentFull !== null
+    setHover(a && a.percentFull !== null
       ? `<b>${r.name}</b><br>${fmt(a.percentFull)} % ${t('full')} · ` +
         `${a.volumeHm3 !== null ? fmt(a.volumeHm3, 2) : '–'} hm³ · ${a.date}<br><em>${t('source')}: ACA</em>`
-      : `<b>${r.name}</b><br>${t('noReading')}<br><em>${t('noReadingWhy')}</em>`;
+      : `<b>${r.name}</b><br>${t('noReading')}<br><em>${t('noReadingWhy')}</em>`);
     return;
   }
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObject(hexMap.mesh, false)[0];
   if (hit?.instanceId === undefined) {
-    hoverEl.innerHTML = '&nbsp;';
+    setHover('&nbsp;');
     return;
   }
   const [, mean, min, max, cls] = hexMap.rows[hit.instanceId];
@@ -522,11 +609,12 @@ function updateHover(): void {
   // In an overlay, say what colours this hex (its centre's municipality, or
   // its reservoir), which can differ from the municipality under the pointer.
   const ov = overlay ? overlay.def.hex(hexMap.rows[hit.instanceId], overlay.data, overlay.bins).text : null;
-  hoverEl.innerHTML =
+  setHover(
     (mname ? `<b>${mname}</b><br>` : '') +
-    (overlay && ov ? `${tr(overlay.def)} — ${ov}<br>` : '') +
-    `${t('elevation')}: ${fmt(mean, 0)} m (${fmt(min, 0)}–${fmt(max, 0)} m)<br>` +
-    `${t('mainCover')}: ${cover}`;
+      (overlay && ov ? `${tr(overlay.def)} — ${ov}<br>` : '') +
+      `${t('elevation')}: ${fmt(mean, 0)} m (${fmt(min, 0)}–${fmt(max, 0)} m)<br>` +
+      `${t('mainCover')}: ${cover}`,
+  );
 }
 
 function showError(err: unknown): void {
@@ -569,6 +657,8 @@ async function startTour(): Promise<void> {
   const idx = muniIndex;
   const stops = buildStops({ muni, peaks, water, map: hexMap, legend, focus: (c) => idx.focus(c) });
   select(null);
+  setPanelOpen(false);
+  setHover('&nbsp;');
   flight = null;
   tour = { stops, i: -1, paused: false, arrived: null };
   document.body.classList.add('touring');

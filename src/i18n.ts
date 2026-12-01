@@ -24,6 +24,8 @@ const STRINGS = {
   loading: { ca: 'Carregant…', en: 'Loading…' },
   hexCount: { ca: '{n} hexàgons', en: '{n} hexagons' },
   close: { ca: 'Tanca', en: 'Close' },
+  menu: { ca: 'Opcions', en: 'Controls' },
+  moreData: { ca: 'Dades del municipi ›', en: 'Municipality data ›' },
   prev: { ca: 'Anterior', en: 'Previous' },
   next: { ca: 'Següent', en: 'Next' },
   pause: { ca: 'Pausa', en: 'Pause' },

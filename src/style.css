@@ -16,7 +16,7 @@ html, body {
   font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-#scene { display: block; width: 100vw; height: 100vh; }
+#scene { display: block; width: 100vw; height: 100vh; height: 100dvh; }
 
 #panel {
   position: absolute;
@@ -101,22 +101,6 @@ em { color: var(--muted); font-style: normal; }
   cursor: pointer;
 }
 
-/* Phones: the municipality panel becomes a bottom sheet. */
-@media (max-width: 600px) {
-  #muni {
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: auto;
-    max-height: 55vh;
-    border-radius: 12px 12px 0 0;
-    z-index: 2;
-    background: #14181c; /* opaque: the footer sits underneath */
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
-  }
-}
-
 #panel #legend-note { font-size: 10.5px; line-height: 1.35; margin-top: 6px; }
 
 #tour-start {
@@ -194,3 +178,148 @@ body.touring #panel, body.touring #muni { display: none; }
 /* Phones: the source list folds into one line naming every publisher. */
 #attribution details summary { cursor: pointer; }
 #attribution details[open] { max-height: 40vh; overflow-y: auto; }
+
+/* ---- Compact layout: narrow screens (phones) and short ones (landscape phones) ----
+   The panel collapses into a floating ☰ button; it opens as a bottom sheet of at most
+   half the screen. The CA/EN switch stays on screen. Place info shows in a small card. */
+#menu-btn, #lang-float, #panel-close, #info, #scrim { display: none; }
+
+#info-text b { font-weight: 600; }
+#info button {
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+#info-close { width: 28px; height: 28px; font-size: 18px; line-height: 1; }
+#info-more { padding: 6px 10px; font-size: 12px; color: #8ecbff; white-space: nowrap; }
+#info-more[hidden] { display: none; }
+#panel-close {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 26px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+@media (max-width: 767px), (max-height: 500px) {
+  #menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 22px;
+    cursor: pointer;
+  }
+  #menu-btn[aria-expanded='true'] { background: rgba(70, 76, 84, 0.95); }
+
+  #lang-float {
+    display: inline-flex;
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--panel);
+  }
+  #lang-float button { padding: 0 14px; font-size: 13px; }
+
+  /* Controls: a bottom sheet, at most half the screen, scrolling inside. */
+  #panel {
+    display: none;
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 50vh;
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 14px 14px 0 0;
+    background: #14181c; /* opaque: the footer sits underneath */
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+    z-index: 3;
+  }
+  body.panel-open #panel { display: block; }
+  #panel .head .lang { display: none; } /* the floating switch is used instead */
+  #panel-close { display: block; }
+  #panel #hover { display: none; } /* place info lives in the card */
+
+  /* Municipality figures: same bottom sheet, same limit. */
+  #muni {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 50vh;
+    max-height: 50dvh;
+    overscroll-behavior: contain;
+    border-radius: 14px 14px 0 0;
+    background: #14181c;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+    z-index: 3;
+  }
+
+  /* Tap outside an open sheet to close it. */
+  body.panel-open #scrim,
+  body.muni-open #scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* Small place card above the footer. */
+  #info {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--footer-h, 28px) + 8px);
+    z-index: 2;
+    max-height: 30vh;
+    max-height: 30dvh;
+    overflow-y: auto;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(20, 24, 28, 0.94);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  #info[hidden] { display: none; }
+  #info-text { flex: 1; min-width: 0; }
+  #info-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  body.panel-open #info, body.muni-open #info { display: none; }
+
+  body.touring #menu-btn, body.touring #lang-float, body.touring #info, body.touring #scrim { display: none; }
+}
+
+/* Landscape phones: keep sheets and the card from spanning the whole width. */
+@media (max-height: 500px) and (min-width: 600px) {
+  #panel, #muni {
+    left: 50%;
+    right: auto;
+    width: min(560px, 100vw);
+    transform: translateX(-50%);
+  }
+  #info { right: auto; width: min(440px, calc(100vw - 16px)); }
+}
