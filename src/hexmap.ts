@@ -38,26 +38,43 @@ export function project(lat: number, lon: number): [x: number, z: number] {
   return [(lon - LON0) * KM_PER_DEG_LON, -(lat - LAT0) * KM_PER_DEG_LAT];
 }
 
+/** Centre (km) and rotation of an H3 cell, so a regular prism lines up with it. */
+export function placeCell(h: string): [x: number, z: number, rot: number] {
+  const [lat, lon] = cellToLatLng(h);
+  const [x, z] = project(lat, lon);
+  // Turn the prism so its first vertex points at the cell's first vertex.
+  const [vlat, vlon] = cellToBoundary(h)[0];
+  const [vx, vz] = project(vlat, vlon);
+  return [x, z, Math.atan2(vx - x, vz - z)];
+}
+
+/** Circumradius (km) of the drawn hexagons at an H3 resolution. Slightly
+ *  smaller than the real cells so the hex edges read like a board game. */
+export function hexRadiusKm(res: number): number {
+  return getHexagonEdgeLengthAvg(res, UNITS.km) * 0.96;
+}
+
 /** Prism height (km) for an elevation in metres. */
 const BASE_KM = 0.05; // minimum thickness so sea-level hexes stay visible
-function heightKm(elevM: number, exaggeration: number): number {
+export function heightKm(elevM: number, exaggeration: number): number {
   return BASE_KM + (Math.max(elevM, 0) / 1000) * exaggeration;
 }
 
 export class HexMap {
   readonly mesh: THREE.InstancedMesh;
   readonly rows: HexRow[];
-  private readonly xz: Float32Array; // projected centre per instance
-  private readonly rot: Float32Array; // rotation about y per instance
-  private readonly radius: number;
+  readonly res: number;
+  readonly xz: Float32Array; // projected centre per instance
+  readonly rot: Float32Array; // rotation about y per instance
+  readonly radius: number;
 
   constructor(file: HexFile, legend: Legend, exaggeration: number) {
     this.rows = file.cells;
+    this.res = file.res;
     const n = this.rows.length;
 
-    // Regular hexagon with H3's average edge length (circumradius = edge),
-    // shrunk slightly so the hex edges read like a board game.
-    this.radius = getHexagonEdgeLengthAvg(file.res, UNITS.km) * 0.96;
+    // Regular hexagon with H3's average edge length (circumradius = edge).
+    this.radius = hexRadiusKm(file.res);
     // CylinderGeometry with 6 segments is a hexagonal prism; its first vertex
     // points to +z. Shift it so y = 0 is the base and y = 1 the top.
     const geom = new THREE.CylinderGeometry(this.radius, this.radius, 1, 6, 1, false);
@@ -72,15 +89,10 @@ export class HexMap {
     this.xz = new Float32Array(n * 2);
     this.rot = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const h = this.rows[i][0];
-      const [lat, lon] = cellToLatLng(h);
-      const [x, z] = project(lat, lon);
+      const [x, z, rot] = placeCell(this.rows[i][0]);
       this.xz[i * 2] = x;
       this.xz[i * 2 + 1] = z;
-      // Turn the prism so its first vertex points at the cell's first vertex.
-      const [vlat, vlon] = cellToBoundary(h)[0];
-      const [vx, vz] = project(vlat, vlon);
-      this.rot[i] = Math.atan2(vx - x, vz - z);
+      this.rot[i] = rot;
     }
     this.setExaggeration(exaggeration);
     this.mesh.computeBoundingSphere();

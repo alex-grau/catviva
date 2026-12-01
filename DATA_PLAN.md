@@ -23,6 +23,7 @@ hex map. We treat them as the same and say so in each script. EPSG:25831
 | 6a | Rivers and lakes | ICGC (INSPIRE hydrography) | ✅ |
 | 6b | Peaks | ICGC (INSPIRE geographical names) | ✅ |
 | 7 | Heritage (monuments, BCIN) | — | ⏸ not found; **left out for now** (decided 2026-12-01) |
+| 8 | Coastline (for the sea hexes) | ICGC | ✅ added in step 4 (2026-12-01) |
 
 ---
 
@@ -243,6 +244,35 @@ hex flag, heritage layer or heritage-density overlay. If an official
 Catalonia-wide source turns up later, verify it, add it here, and re-enable
 those features.
 
+## 8. Coastline: ICGC Línia de costa (added in step 4, for the animated sea)
+
+The boundary files (§2) don't say which parts of Catalonia's edge are coast and
+which are land borders, and the GeoPackage of the same dataset has only the same
+polygon layers. So the sea needs its own source.
+
+- **Dataset:** Línia de costa v1.0 (ICGC): the line between sea and land along the Catalan
+  coast, classified by shore type. Found with a CSW title search of the IDEC catalogue.
+- **Metadata:** https://catalegs.ide.cat/geonetwork/srv/cat/catalog.search#/metadata/linia-costa-v1r0
+- **Specification:** https://datacloud.ide.cat/especificacions/linia-costa-v1r0-20250213.pdf
+- **Folder:** https://datacloud.icgc.cat/datacloud/linia-costa/json_unzip/ (responds 200, HTML listing)
+  - One GeoJSON per survey, e.g. `linia-costa-v1r0-202602-202602.json` (7.9 MB).
+  - Files with a suffix (`-temporal-<storm>`, `-batimetria`) are partial or special surveys.
+    The script uses the **latest file named `linia-costa-v1r0-YYYYMM-YYYYMM.json`** (no suffix).
+- **Format (checked 2026-12-01 on the 2025-01, 2025-10 and 2026-02 surveys):** FeatureCollection
+  of LineStrings, lon/lat EPSG:4326 (no `crs` member, like the other `json_unzip/` files).
+  Properties `TRAM`, `SUBTRAM`, `SUBTRAM_TIPUS` (Platja, Roques, Ports), `TIPOLOGIA`
+  (Sorra, Roca, Escullera, Moll, Riu), `DATA_INICI`, `DATA_FI`. Each survey spans the whole
+  coast: north end 42.4389, 3.1746 (French border), south end 40.5231, 0.5147 (Sénia mouth).
+- **Licence:** CC BY 4.0 (ICGC), as stated in the metadata record
+- **Updates:** several surveys a year
+
+Plan (`scripts/build-sea.ts`): sea cells are H3 cells whose centre is outside the
+Catalonia boundary, within 25 km of the coastline, and with Catalonia just past their
+nearest non-port coastline point, plus enclosed holes (harbours, Delta bays) filled in.
+The rules are documented in the script. The 25 km band and the cut-offs at the two border
+ends are presentation choices, not official data. Known limit: two r8 cells just north of
+Portbou are outside the boundary but pass the rules, so they may be French hillside drawn as sea.
+
 ## Processing decisions (made in step 2)
 
 - **DEM cache:** the 20 m overview is stored as Int16 decimetres (0.1 m precision,
@@ -274,6 +304,7 @@ those features.
 | `water.json` | 6a standing water (42 reservoirs, 95 lakes) + 5a ACA readings | 0.2 MB |
 | `rivers.json` | 6a, rivers ≥ 20 km, simplified to ~30 m | 0.4 MB |
 | `peaks.json` | 6b + 1 (11,088 peaks) | 0.8 MB |
+| `sea-r8.json`, `sea-r7.json` | 8 + 2: sea cells `[h3, coastKm]` (13,793 / 1,966) | 0.33 MB / 0.05 MB |
 | `sources.json` | source, URL, licence and download date for every file above | 8 kB |
 
 ## Tooling notes

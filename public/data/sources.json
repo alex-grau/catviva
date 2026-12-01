@@ -154,6 +154,40 @@
       "note": "Watercourses >= 20 km, simplified to ~30 m"
     }
   ],
+  "sea-r7.json": [
+    {
+      "name": "Línia de costa v1.0",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/linia-costa/json_unzip/linia-costa-v1r0-202602-202602.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Most recent complete survey. Metadata: https://catalegs.ide.cat/geonetwork/srv/cat/catalog.search#/metadata/linia-costa-v1r0"
+    },
+    {
+      "name": "Divisions administratives de Catalunya, 1:50 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/divisions-administratives-catalunya-50000.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01"
+    }
+  ],
+  "sea-r8.json": [
+    {
+      "name": "Línia de costa v1.0",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/linia-costa/json_unzip/linia-costa-v1r0-202602-202602.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Most recent complete survey. Metadata: https://catalegs.ide.cat/geonetwork/srv/cat/catalog.search#/metadata/linia-costa-v1r0"
+    },
+    {
+      "name": "Divisions administratives de Catalunya, 1:50 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/divisions-administratives-catalunya-50000.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01"
+    }
+  ],
   "water.json": [
     {
       "name": "Hidrografia INSPIRE de Catalunya (física)",

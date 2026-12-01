@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HexMap, type HexFile } from './hexmap.ts';
+import { HexMap, project, type HexFile } from './hexmap.ts';
 import { TERRAIN_STYLE, type Legend } from './terrain.ts';
+import { Sea, type SeaFile } from './sea.ts';
+import { Decorations } from './decorations.ts';
 
 interface Source {
   name: string;
@@ -21,6 +23,7 @@ const hoverEl = $<HTMLElement>('hover');
 const statusEl = $<HTMLElement>('status');
 const attributionEl = $<HTMLElement>('attribution');
 const legendEl = $<HTMLElement>('legend');
+const decoInput = $<HTMLInputElement>('deco');
 
 // --- Scene ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -69,6 +72,8 @@ frameCatalonia();
 let sources: Sources = {};
 let legend: Legend = {};
 let hexMap: HexMap | null = null;
+let sea: Sea | null = null;
+let decorations: Decorations | null = null;
 
 function renderLegend(): void {
   // Start collapsed on phones so the legend doesn't cover the map.
@@ -84,8 +89,10 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-function renderAttribution(file: string): void {
-  const list = sources[file] ?? [];
+function renderAttribution(files: string[]): void {
+  // Each dataset once, even if several loaded files use it.
+  const seen = new Set<string>();
+  const list = files.flatMap((f) => sources[f] ?? []).filter((s) => !seen.has(s.name) && seen.add(s.name));
   attributionEl.innerHTML =
     'Fonts / Sources: ' +
     list
@@ -96,14 +103,28 @@ function renderAttribution(file: string): void {
 async function loadRes(res: number): Promise<void> {
   statusEl.innerHTML = 'Carregant… <em>/ Loading…</em>';
   const file = `hexes-r${res}.json`;
-  const data = await fetchJson<HexFile>(`data/${file}`);
+  const seaFile = `sea-r${res}.json`;
+  const [data, seaData] = await Promise.all([fetchJson<HexFile>(`data/${file}`), fetchJson<SeaFile>(`data/${seaFile}`)]);
   if (hexMap) {
     scene.remove(hexMap.mesh);
     hexMap.dispose();
   }
-  hexMap = new HexMap(data, legend, Number(exagInput.value));
-  scene.add(hexMap.mesh);
-  renderAttribution(file);
+  if (sea) {
+    scene.remove(sea.mesh);
+    sea.dispose();
+  }
+  if (decorations) {
+    scene.remove(decorations.group);
+    decorations.dispose();
+  }
+  const exag = Number(exagInput.value);
+  hexMap = new HexMap(data, legend, exag);
+  sea = new Sea(seaData, scene.background as THREE.Color);
+  decorations = new Decorations(hexMap, legend, exag);
+  decorations.group.visible = decoInput.checked;
+  scene.add(hexMap.mesh, sea.mesh, decorations.group);
+  if (import.meta.env.DEV) console.info('decorations', decorations.counts);
+  renderAttribution([file, seaFile]);
   statusEl.innerHTML = `${data.cells.length.toLocaleString('ca')} hexàgons <em>/ hexagons</em>`;
 }
 
@@ -114,6 +135,10 @@ function updateExagLabel(): void {
 exagInput.addEventListener('input', () => {
   updateExagLabel();
   hexMap?.setExaggeration(Number(exagInput.value));
+  decorations?.setExaggeration(Number(exagInput.value));
+});
+decoInput.addEventListener('change', () => {
+  if (decorations) decorations.group.visible = decoInput.checked;
 });
 resSelect.addEventListener('change', () => {
   loadRes(Number(resSelect.value)).catch(showError);
@@ -153,8 +178,12 @@ function showError(err: unknown): void {
   statusEl.textContent = `Error: ${err instanceof Error ? err.message : String(err)}`;
 }
 
+// Dev-only handle for debugging the view from the browser console.
+if (import.meta.env.DEV) Object.assign(window, { __cv: { camera, controls, project, renderer, scene, getSea: () => sea } });
+
 function frame(): void {
   controls.update();
+  sea?.update(performance.now() / 1000);
   updateHover();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

@@ -10,6 +10,7 @@ const steps = [
   'fetch-rasters.ts',
   'fetch-peaks.ts', // needs the DEM
   'build-hexes.ts', // needs everything above
+  'build-sea.ts', // needs the boundaries
 ];
 const t0 = Date.now();
 for (const s of steps) {

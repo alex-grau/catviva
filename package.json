@@ -14,7 +14,8 @@
     "data:water": "node scripts/fetch-water.ts",
     "data:peaks": "node scripts/fetch-peaks.ts",
     "data:rasters": "node scripts/fetch-rasters.ts",
-    "data:hexes": "node scripts/build-hexes.ts"
+    "data:hexes": "node scripts/build-hexes.ts",
+    "data:sea": "node scripts/build-sea.ts"
   },
   "engines": {
     "node": ">=24"

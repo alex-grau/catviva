@@ -67,7 +67,7 @@ The data rules in `CLAUDE.md` apply to everything below.
   before going on.
 - [ ] **4. Features, one at a time:**
   - [x] land-cover colours
-  - [ ] decorations and animated sea
+  - [x] decorations and animated sea
   - [ ] layers
   - [ ] municipality panel
   - [ ] overlay modes
