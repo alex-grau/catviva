@@ -1,0 +1,70 @@
+# Catalunya Viva: specification
+
+An interactive 3D explorer of Catalonia in the style of a Civilization hex
+map, built ONLY from official open data downloaded by our own scripts.
+The data rules in `CLAUDE.md` apply to everything below.
+
+## Data to fetch
+1. **Terrain:** ICGC terrain elevation model (15x15 m is enough for the whole
+   country). Download the files (the WCS service has small request limits,
+   so don't rely on it for bulk data) and reproject from EPSG:25831 as needed.
+2. **Boundaries:** ICGC administrative divisions (Catalonia, vegueries,
+   comarques, municipis).
+3. **Land cover:** the official land-cover map of Catalonia (Mapa de
+   Cobertes del Sòl, ICGC/CREAF). Verify the official download first.
+4. **Statistics per municipality:** Idescat EMEX API (population f171, plus
+   area, altitude and other indicators found via the `nodes` operation and
+   the indicator list). Join to boundaries by official INE code.
+5. **Water:** ACA reservoir levels (Socrata dataset gn9e-3qhr) and, if
+   feasible, Ebre basin reservoirs in Catalonia from CHE.
+6. **Rivers and peaks:** ICGC hydrography and toponymy (the highest point in
+   Catalonia is Pica d'Estats).
+7. **Heritage:** search Dades Obertes for the cultural heritage inventory
+   (monuments, BCIN) with coordinates.
+
+## Hex map (Civilization style)
+- Represent Catalonia as a hexagonal grid using H3 (h3-js), resolution
+  configurable (default 8, about 40,000 cells; 7 for a low-detail mode).
+- Data script `scripts/build-hexes`: for every H3 cell inside the official
+  ICGC boundary of Catalonia, compute from the downloaded official data:
+  - mean, min and max elevation (ICGC terrain model)
+  - dominant land-cover class (land-cover map)
+  - municipality and comarca (INE code), river/reservoir/heritage flags
+  Output: `public/data/hexes-r{res}.json` (compact, one record per cell).
+- Rendering: Three.js with ONE InstancedMesh of hexagonal prisms;
+  height = elevation (with an exaggeration slider), colour = terrain type.
+  Low-poly decorations per type (trees, peaks, buildings), animated sea.
+- Hover a hex: show its values and sources. Click: show the municipality
+  panel (Idescat figures, each with its source).
+- Overlay modes: colour hexes by any indicator (population, % reservoir
+  full, heritage density) instead of terrain.
+
+## App
+- Vite + TypeScript + Three.js. Static site, deployable to Netlify/Vercel.
+  A GitHub Action re-runs `npm run data` weekly.
+- Toggleable layers: comarca borders, municipality borders, rivers,
+  reservoirs (coloured by % full), heritage sites.
+- Tour mode: the camera auto-flies between places with captions (for a TV).
+- UI in Catalan, with English as a second language. Works on mobile.
+
+## Process
+- [ ] **1. Data plan.** Investigate the sources and write `DATA_PLAN.md`
+  with the exact endpoints/datasets you verified (URL, format, licence,
+  coordinate system, update frequency). Then STOP and wait for my OK.
+- [ ] **2. Data scripts.** Build the scripts and show me sample outputs
+  (a few hex records, a few municipalities).
+- [ ] **3. Grey hex map.** Build the hex view with ONLY elevation, all hexes
+  grey. Check that the Pyrenees are high and the Delta de l'Ebre is flat
+  before going on.
+- [ ] **4. Features, one at a time:**
+  - [ ] land-cover colours
+  - [ ] decorations and animated sea
+  - [ ] layers
+  - [ ] municipality panel
+  - [ ] overlay modes
+  - [ ] tour mode
+  - [ ] Catalan/English UI
+- [ ] **5. Deploy.** Netlify/Vercel config and the weekly GitHub Action.
+
+After each step: run the app, fix errors, commit with a clear message, and
+tick the step here.
