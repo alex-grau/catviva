@@ -69,7 +69,7 @@ The data rules in `CLAUDE.md` apply to everything below.
   - [x] land-cover colours
   - [x] decorations and animated sea
   - [x] layers (heritage sites left out, see step 7 above)
-  - [ ] municipality panel
+  - [x] municipality panel
   - [ ] overlay modes
   - [ ] tour mode
   - [ ] Catalan/English UI

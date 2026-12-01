@@ -63,3 +63,56 @@ em { color: var(--muted); font-style: normal; }
   background: var(--panel);
 }
 #attribution a { color: var(--muted); }
+
+#panel input[type='search'] { padding: 4px 6px; font: inherit; }
+
+#muni {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+#muni[hidden] { display: none; }
+#muni h2 { margin: 0 24px 2px 0; font-size: 20px; }
+#muni h3 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+#muni .sub { margin: 0 0 8px; color: var(--muted); }
+#muni .row { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+#muni .label { font-size: 12px; }
+#muni .value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#muni .value .share { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 13px; }
+#muni .nodata { font-weight: 400; color: var(--muted); font-size: 13px; }
+#muni .src { font-size: 10.5px; color: var(--muted); }
+#muni .note { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+#muni .more a { color: #8ecbff; }
+#muni-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Phones: the municipality panel becomes a bottom sheet. */
+@media (max-width: 600px) {
+  #muni {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 55vh;
+    border-radius: 12px 12px 0 0;
+    z-index: 2;
+    background: #14181c; /* opaque: the footer sits underneath */
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+  }
+}

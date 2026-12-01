@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HexMap, project, type HexFile } from './hexmap.ts';
+import { HexMap, project, unproject, heightKm, type HexFile } from './hexmap.ts';
 import { TERRAIN_STYLE, type Legend } from './terrain.ts';
 import { Sea, type SeaFile } from './sea.ts';
 import { Decorations } from './decorations.ts';
@@ -8,6 +8,7 @@ import {
   DrapedLines, Reservoirs, boundaryLines, RESERVOIR_BINS, RESERVOIR_NO_DATA,
   type BoundaryFile, type RiversFile, type WaterFile,
 } from './layers.ts';
+import { MunicipalityIndex, municipalityPanel, type MunicipalitiesFile, type Municipality } from './municipalities.ts';
 
 interface Source {
   name: string;
@@ -29,6 +30,10 @@ const attributionEl = $<HTMLElement>('attribution');
 const legendEl = $<HTMLElement>('legend');
 const decoInput = $<HTMLInputElement>('deco');
 const layersEl = $<HTMLElement>('layers');
+const muniEl = $<HTMLElement>('muni');
+const muniBody = $<HTMLElement>('muni-body');
+const searchInput = $<HTMLInputElement>('search');
+const muniList = $<HTMLDataListElement>('muni-list');
 
 // --- Scene ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -91,10 +96,20 @@ function renderLegend(): void {
     .join('');
 }
 
-async function fetchJson<T>(path: string): Promise<T> {
-  const r = await fetch(path);
-  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-  return (await r.json()) as T;
+// Each file is fetched once and shared (e.g. the municipality boundaries are
+// used both by picking and by the municipal borders layer).
+const jsonCache = new Map<string, Promise<unknown>>();
+function fetchJson<T>(path: string): Promise<T> {
+  let p = jsonCache.get(path);
+  if (!p) {
+    p = fetch(path).then(async (r) => {
+      if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+      return r.json();
+    });
+    p.catch(() => jsonCache.delete(path)); // allow a retry after a failure
+    jsonCache.set(path, p);
+  }
+  return p as Promise<T>;
 }
 
 function renderAttribution(files: string[]): void {
@@ -136,6 +151,7 @@ async function loadRes(res: number): Promise<void> {
   baseFiles = [file, seaFile];
   for (const l of LAYERS) l.built = null; // heights depend on the hex map
   await refreshLayers();
+  if (selected) outlineSelection(selected.code); // rebuild on the new hexes
   statusEl.innerHTML = `${data.cells.length.toLocaleString('ca')} hexàgons <em>/ hexagons</em>`;
 }
 
@@ -220,7 +236,7 @@ async function refreshLayers(): Promise<void> {
       l.built = null;
     }
   }
-  renderAttribution([...baseFiles, ...LAYERS.filter((l) => l.on).map((l) => l.file)]);
+  renderAttribution([...baseFiles, ...muniFiles, ...LAYERS.filter((l) => l.on).map((l) => l.file)]);
 }
 
 /** Drop every built layer (before the hex map is replaced). */
@@ -234,6 +250,118 @@ function disposeLayers(): void {
   reservoirs = null;
 }
 
+// --- Municipalities --------------------------------------------------------
+// Picking hit-tests the municipality polygons (not the hexes), so every one of
+// the 947 municipalities can be selected at either resolution.
+const muniFiles = ['boundaries-municipis.json', 'municipalities.json'];
+let muniIndex: MunicipalityIndex | null = null;
+let muniData: MunicipalitiesFile | null = null;
+let muniByCode = new Map<string, Municipality>();
+let selected: Municipality | null = null;
+let selectionLine: DrapedLines | null = null;
+
+async function loadMunicipalities(): Promise<void> {
+  const [b, d] = await Promise.all([
+    fetchJson<BoundaryFile>('data/boundaries-municipis.json'),
+    fetchJson<MunicipalitiesFile>('data/municipalities.json'),
+  ]);
+  muniIndex = new MunicipalityIndex(b);
+  muniData = d;
+  muniByCode = new Map(d.municipalities.map((m) => [m.code, m]));
+  const names = [...d.municipalities].sort((a, b) => a.name.localeCompare(b.name, 'ca'));
+  muniList.innerHTML = names.map((m) => `<option value="${m.name.replace(/"/g, '&quot;')}"></option>`).join('');
+  searchInput.disabled = false;
+}
+
+function outlineSelection(code: string): void {
+  if (selectionLine) {
+    scene.remove(selectionLine.object);
+    selectionLine.dispose();
+    selectionLine = null;
+  }
+  if (!hexMap || !muniIndex) return;
+  selectionLine = new DrapedLines(muniIndex.rings(code), hexMap, { color: '#ffd54a', width: 3, lift: 0.08 });
+  selectionLine.setExaggeration(Number(exagInput.value));
+  selectionLine.object.renderOrder = 5;
+  scene.add(selectionLine.object);
+}
+
+function select(code: string | null, fly = false): void {
+  const m = code ? muniByCode.get(code) ?? null : null;
+  selected = m;
+  if (!m || !muniData) {
+    muniEl.hidden = true;
+    if (selectionLine) {
+      scene.remove(selectionLine.object);
+      selectionLine.dispose();
+      selectionLine = null;
+    }
+    return;
+  }
+  muniBody.innerHTML = municipalityPanel(m, muniData);
+  muniEl.hidden = false;
+  muniEl.scrollTop = 0;
+  outlineSelection(m.code);
+  if (fly) flyTo(m.code);
+}
+
+// Smooth camera move to a municipality (used by the search box).
+let flight: { from: THREE.Vector3[]; to: THREE.Vector3[]; t0: number } | null = null;
+function flyTo(code: string): void {
+  const f = muniIndex?.focus(code);
+  if (!f || !hexMap) return;
+  const [x, z] = project(f.lat, f.lon);
+  const h = hexMap.indexOf(hexMap.cellAt(f.lat, f.lon));
+  const y = h >= 0 ? heightKm(hexMap.rows[h][1], Number(exagInput.value)) : 0;
+  const target = new THREE.Vector3(x, y, z);
+  const dist = THREE.MathUtils.clamp(f.span * 111 * 2.5, 12, 90); // km
+  const offset = camera.position.clone().sub(controls.target).setLength(dist);
+  flight = { from: [controls.target.clone(), camera.position.clone()], to: [target, target.clone().add(offset)], t0: performance.now() };
+}
+function updateFlight(): void {
+  if (!flight) return;
+  const t = Math.min((performance.now() - flight.t0) / 900, 1);
+  const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; // ease in-out
+  controls.target.lerpVectors(flight.from[0], flight.to[0], e);
+  camera.position.lerpVectors(flight.from[1], flight.to[1], e);
+  if (t === 1) flight = null;
+}
+
+/** Municipality under a screen point: hex surface hit → lon/lat → polygon. */
+function municipalityAt(ndc: THREE.Vector2): string | null {
+  if (!hexMap || !muniIndex) return null;
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(hexMap.mesh, false)[0];
+  if (!hit) return null;
+  const [lat, lon] = unproject(hit.point.x, hit.point.z);
+  return muniIndex.find(lon, lat);
+}
+
+$<HTMLButtonElement>('muni-close').addEventListener('click', () => select(null));
+searchInput.addEventListener('change', () => {
+  const q = searchInput.value.trim().toLocaleLowerCase('ca');
+  const m = muniData?.municipalities.find((x) => x.name.toLocaleLowerCase('ca') === q);
+  if (m) {
+    select(m.code, true);
+    searchInput.blur();
+  }
+});
+
+// A click is a press and release without dragging (dragging orbits the map).
+let down: { x: number; y: number; t: number } | null = null;
+canvas.addEventListener('pointerdown', (e) => {
+  down = { x: e.clientX, y: e.clientY, t: performance.now() };
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  const quick = performance.now() - down.t < 500;
+  down = null;
+  if (moved > 6 || !quick) return;
+  const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  select(municipalityAt(ndc));
+});
+
 // --- UI ------------------------------------------------------------------
 function updateExagLabel(): void {
   exagValue.textContent = `×${exagInput.value}`;
@@ -243,6 +371,7 @@ exagInput.addEventListener('input', () => {
   hexMap?.setExaggeration(Number(exagInput.value));
   decorations?.setExaggeration(Number(exagInput.value));
   for (const l of LAYERS) l.built?.setExaggeration(Number(exagInput.value));
+  selectionLine?.setExaggeration(Number(exagInput.value));
 });
 decoInput.addEventListener('change', () => {
   if (decorations) decorations.group.visible = decoInput.checked;
@@ -287,11 +416,15 @@ function updateHover(): void {
     return;
   }
   const [, mean, min, max, cls] = hexMap.rows[hit.instanceId];
+  const [hlat, hlon] = unproject(hit.point.x, hit.point.z);
+  const mcode = muniIndex?.find(hlon, hlat);
+  const mname = mcode ? muniByCode.get(mcode)?.name : undefined;
   const lc = cls === null ? null : legend[cls];
   const cover = lc
     ? `${lc.name} <em>(MCSC ${lc.code})</em>`
     : 'Sense dades <em>/ No data</em>';
   hoverEl.innerHTML =
+    (mname ? `<b>${mname}</b><br>` : '') +
     `Altitud <em>/ Elevation</em>: ${mean} m (${min}–${max} m)<br>` +
     `Coberta dominant <em>/ Main land cover</em>: ${cover}`;
 }
@@ -305,6 +438,7 @@ function showError(err: unknown): void {
 if (import.meta.env.DEV) Object.assign(window, { __cv: { camera, controls, project, renderer, scene, getSea: () => sea } });
 
 function frame(): void {
+  updateFlight();
   controls.update();
   sea?.update(performance.now() / 1000);
   updateHover();
@@ -318,7 +452,8 @@ Promise.all([fetchJson<Sources>('data/sources.json'), fetchJson<Legend>('data/la
     legend = l;
     renderLegend();
     renderLayerControls();
-    return loadRes(Number(resSelect.value));
+    return Promise.all([loadRes(Number(resSelect.value)), loadMunicipalities()]);
   })
+  .then(() => refreshLayers())
   .catch(showError);
 frame();

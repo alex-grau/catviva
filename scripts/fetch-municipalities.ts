@@ -74,7 +74,7 @@ async function main() {
   // Values by municipality code, plus per-indicator metadata in ca and en.
   const values = new Map<string, Record<string, number | null>>();
   const names = new Map<string, string>();
-  const meta: Record<string, { label: { ca: string; en: string }; unit: { ca: string; en: string }; year: string; source: string }> = {};
+  const meta: Record<string, { id: string; label: { ca: string; en: string }; unit: { ca: string; en: string }; year: string; source: string }> = {};
   const usedUrls: { url: string; rel: string }[] = [];
 
   for (const lang of ['ca', 'en'] as const) {
@@ -84,7 +84,7 @@ async function main() {
       for (const id of ids) {
         const ind = inds.find((x) => x.id === id)!;
         const key = INDICATORS.find((x) => x.id === id)!.key;
-        meta[key] ??= { label: { ca: '', en: '' }, unit: { ca: '', en: '' }, year: ind.r, source: ind.s ?? '' };
+        meta[key] ??= { id, label: { ca: '', en: '' }, unit: { ca: '', en: '' }, year: ind.r, source: ind.s ?? '' };
         meta[key].label[lang] = ind.c;
         meta[key].unit[lang] = ind.u ?? '';
         if (lang === 'ca') {

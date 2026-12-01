@@ -1,7 +1,7 @@
 // Hex map geometry: one InstancedMesh of hexagonal prisms, one instance per
 // H3 cell. Height = mean elevation, colour = land-cover terrain group.
 import * as THREE from 'three';
-import { cellToLatLng, cellToBoundary, getHexagonEdgeLengthAvg, UNITS } from 'h3-js';
+import { cellToLatLng, cellToBoundary, getHexagonEdgeLengthAvg, latLngToCell, UNITS } from 'h3-js';
 import { TERRAIN_STYLE, NO_DATA_COLOR, type Legend, type Terrain } from './terrain.ts';
 
 /** Row layout of public/data/hexes-r{res}.json (see scripts/build-hexes.ts). */
@@ -36,6 +36,11 @@ const KM_PER_DEG_LON = 111.32 * Math.cos((LAT0 * Math.PI) / 180);
 
 export function project(lat: number, lon: number): [x: number, z: number] {
   return [(lon - LON0) * KM_PER_DEG_LON, -(lat - LAT0) * KM_PER_DEG_LAT];
+}
+
+/** Inverse of project(): km → [lat, lon]. */
+export function unproject(x: number, z: number): [lat: number, lon: number] {
+  return [LAT0 - z / KM_PER_DEG_LAT, LON0 + x / KM_PER_DEG_LON];
 }
 
 /** Centre (km) and rotation of an H3 cell, so a regular prism lines up with it. */
@@ -99,6 +104,11 @@ export class HexMap {
   }
 
   private cellIndex: Map<string, number> | null = null;
+
+  /** H3 cell at this map's resolution containing a point. */
+  cellAt(lat: number, lon: number): string {
+    return latLngToCell(lat, lon, this.res);
+  }
 
   /** Row index of an H3 cell, or -1 if the cell is not part of the map. */
   indexOf(h3: string): number {

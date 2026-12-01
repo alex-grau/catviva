@@ -21,6 +21,11 @@
           <option value="7">Baixa / Low (H3 r7)</option>
         </select>
       </label>
+      <label>
+        <span>Cerca un municipi <em>/ Find a municipality</em></span>
+        <input id="search" type="search" list="muni-list" placeholder="p. ex. Puigdàlber" autocomplete="off" disabled />
+        <datalist id="muni-list"></datalist>
+      </label>
       <label class="check">
         <input id="deco" type="checkbox" checked />
         <span>Decoracions <em>/ Decorations</em></span>
@@ -36,6 +41,10 @@
       <p id="hover">&nbsp;</p>
       <p id="status">Carregant… <em>/ Loading…</em></p>
     </div>
+    <aside id="muni" hidden>
+      <button id="muni-close" type="button" aria-label="Tanca / Close">×</button>
+      <div id="muni-body"></div>
+    </aside>
     <footer id="attribution"></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
