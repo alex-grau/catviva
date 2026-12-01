@@ -10,6 +10,7 @@ import {
 } from './layers.ts';
 import { MunicipalityIndex, municipalityPanel, type MunicipalitiesFile, type Municipality } from './municipalities.ts';
 import { OVERLAYS, type OverlayDef, type OverlayData, type Bin } from './overlays.ts';
+import { buildStops, captionHtml, TourCamera, type PeaksFile, type Stop } from './tour.ts';
 
 interface Source {
   name: string;
@@ -71,12 +72,14 @@ resize();
 
 /** Initial view: from the south, far enough to fit Catalonia (~140 km radius)
  *  in the narrower of the vertical and horizontal fields of view. */
-function frameCatalonia(): void {
+function overviewDistance(): number {
   const radiusKm = 140;
   const vfov = THREE.MathUtils.degToRad(camera.fov);
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-  const dist = radiusKm / Math.sin(Math.min(vfov, hfov) / 2);
-  camera.position.set(0, 190, 290).setLength(dist);
+  return radiusKm / Math.sin(Math.min(vfov, hfov) / 2);
+}
+function frameCatalonia(): void {
+  camera.position.set(0, 190, 290).setLength(overviewDistance());
   controls.target.set(0, 0, 0);
   controls.update();
 }
@@ -164,12 +167,27 @@ function renderAttribution(files: string[]): void {
   // Each dataset once, even if several loaded files use it.
   const seen = new Set<string>();
   const list = files.flatMap((f) => sources[f] ?? []).filter((s) => !seen.has(s.name) && seen.add(s.name));
-  attributionEl.innerHTML =
-    'Fonts / Sources: ' +
-    list
-      .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a> (${s.publisher}, ${s.licence})`)
-      .join(' · ');
+  if (document.body.classList.contains('touring')) {
+    // TV mode: the same datasets, grouped by publisher to keep it short.
+    const groups = new Map<string, string[]>();
+    for (const s of list) {
+      const k = `${s.publisher} (${s.licence})`;
+      groups.set(k, [...(groups.get(k) ?? []), s.name]);
+    }
+    attributionEl.innerHTML = 'Fonts / Sources: ' + [...groups].map(([k, names]) => `${k}: ${[...new Set(names)].join(', ')}`).join(' · ');
+  } else {
+    attributionEl.innerHTML =
+      'Fonts / Sources: ' +
+      list
+        .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a> (${s.publisher}, ${s.licence})`)
+        .join(' · ');
+  }
+  // Keep floating UI (tour captions) clear of the footer, whatever its height.
+  document.documentElement.style.setProperty('--footer-h', `${attributionEl.offsetHeight}px`);
 }
+window.addEventListener('resize', () =>
+  document.documentElement.style.setProperty('--footer-h', `${attributionEl.offsetHeight}px`),
+);
 
 async function loadRes(res: number): Promise<void> {
   statusEl.innerHTML = 'Carregant… <em>/ Loading…</em>';
@@ -289,7 +307,8 @@ async function refreshLayers(): Promise<void> {
 }
 
 function renderAttributionNow(): void {
-  const overlayFiles = overlay?.def.needs === 'water' ? ['water.json'] : [];
+  const overlayFiles = overlay?.def.needs === 'water' || tour ? ['water.json'] : [];
+  if (tour) overlayFiles.push('peaks.json');
   renderAttribution([...baseFiles, ...muniFiles, ...overlayFiles, ...LAYERS.filter((l) => l.on).map((l) => l.file)]);
 }
 
@@ -515,9 +534,115 @@ if (import.meta.env.DEV) Object.assign(window, { __cv: { camera, controls, proje
     };
   } } });
 
-function frame(): void {
-  updateFlight();
+// --- Tour mode (for a TV) ---------------------------------------------------
+const DWELL_MS = 11000; // time at each stop after arriving
+const tourEl = $<HTMLElement>('tour');
+const tourCaption = $<HTMLElement>('tour-caption');
+const tourPause = $<HTMLButtonElement>('tour-pause');
+let tour: { stops: Stop[]; i: number; paused: boolean; arrived: number | null } | null = null;
+const tourCam = new TourCamera(camera, controls.target);
+let lastFrame = performance.now();
+
+async function startTour(): Promise<void> {
+  if (!hexMap || !muniIndex) return;
+  const [muni, peaks, water] = await Promise.all([
+    fetchJson<MunicipalitiesFile>('data/municipalities.json'),
+    fetchJson<PeaksFile>('data/peaks.json'),
+    fetchJson<WaterFile>('data/water.json'),
+  ]);
+  const idx = muniIndex;
+  const stops = buildStops({ muni, peaks, water, map: hexMap, legend, focus: (c) => idx.focus(c) });
+  select(null);
+  flight = null;
+  tour = { stops, i: -1, paused: false, arrived: null };
+  document.body.classList.add('touring');
+  tourEl.hidden = false;
+  controls.enabled = false;
+  renderAttributionNow();
+  goToStop(0);
+}
+
+function stopTour(): void {
+  if (!tour) return;
+  tour = null;
+  tourCam.cancel();
+  tourEl.hidden = true;
+  document.body.classList.remove('touring');
+  select(null);
+  controls.enabled = true;
   controls.update();
+  renderAttributionNow();
+}
+
+function goToStop(i: number): void {
+  if (!tour || !hexMap) return;
+  const n = tour.stops.length;
+  tour.i = ((i % n) + n) % n;
+  tour.arrived = null;
+  const s = tour.stops[tour.i];
+  const overview = s.id === 'catalunya';
+  const [x, z] = overview ? [0, 0] : project(s.lat, s.lon);
+  const h = overview ? -1 : hexMap.indexOf(hexMap.cellAt(s.lat, s.lon));
+  const y = h >= 0 ? heightKm(hexMap.rows[h][1], Number(exagInput.value)) : 0;
+  tourCam.flyTo({ target: new THREE.Vector3(x, y, z), dist: overview ? overviewDistance() : s.dist, az: s.az, polar: s.polar }, performance.now());
+  tourCaption.innerHTML = captionHtml(s, tour.i, n);
+  tourCaption.classList.remove('show');
+  if (s.muni) outlineSelection(s.muni);
+  else if (selectionLine) {
+    scene.remove(selectionLine.object);
+    selectionLine.dispose();
+    selectionLine = null;
+  }
+}
+
+function setTourPaused(p: boolean): void {
+  if (!tour) return;
+  tour.paused = p;
+  tourPause.textContent = p ? '▶' : '❚❚';
+  tourPause.setAttribute('aria-label', p ? 'Continua / Resume' : 'Pausa / Pause');
+  controls.enabled = p; // explore freely while paused
+  if (!p) goToStop(tour.i); // resume: fly back to the current stop
+}
+
+function updateTour(now: number, dt: number): void {
+  if (!tour || tour.paused) return;
+  tourCam.update(now, dt);
+  if (!tourCam.flying && tour.arrived === null) {
+    tour.arrived = now;
+    tourCaption.classList.add('show');
+  }
+  if (tour.arrived !== null && now - tour.arrived > DWELL_MS) goToStop(tour.i + 1);
+}
+
+$<HTMLButtonElement>('tour-start').addEventListener('click', () => {
+  startTour().catch(showError);
+});
+$<HTMLButtonElement>('tour-exit').addEventListener('click', stopTour);
+$<HTMLButtonElement>('tour-next').addEventListener('click', () => tour && goToStop(tour.i + 1));
+$<HTMLButtonElement>('tour-prev').addEventListener('click', () => tour && goToStop(tour.i - 1));
+tourPause.addEventListener('click', () => tour && setTourPaused(!tour.paused));
+window.addEventListener('keydown', (e) => {
+  if (!tour) return;
+  if (e.key === 'Escape') stopTour();
+  else if (e.key === 'ArrowRight') goToStop(tour.i + 1);
+  else if (e.key === 'ArrowLeft') goToStop(tour.i - 1);
+  else if (e.key === ' ') {
+    e.preventDefault();
+    setTourPaused(!tour.paused);
+  }
+});
+// Touching the map during the tour pauses it, so people can explore.
+canvas.addEventListener('pointerdown', () => {
+  if (tour && !tour.paused) setTourPaused(true);
+});
+
+function frame(): void {
+  const now = performance.now();
+  const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  lastFrame = now;
+  updateFlight();
+  if (tour && !tour.paused) updateTour(now, dt);
+  else controls.update();
   sea?.update(performance.now() / 1000);
   updateHover();
   renderer.render(scene, camera);

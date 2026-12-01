@@ -71,7 +71,7 @@ The data rules in `CLAUDE.md` apply to everything below.
   - [x] layers (heritage sites left out, see step 7 above)
   - [x] municipality panel
   - [x] overlay modes (heritage density left out)
-  - [ ] tour mode
+  - [x] tour mode
   - [ ] Catalan/English UI
 - [ ] **5. Deploy.** Netlify/Vercel config and the weekly GitHub Action.
 

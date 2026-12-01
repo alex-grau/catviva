@@ -43,6 +43,7 @@
         <ul id="legend"></ul>
         <p id="legend-note" hidden></p>
       </details>
+      <button id="tour-start" type="button">▶ Tour <em>/ mode TV</em></button>
       <p id="hover">&nbsp;</p>
       <p id="status">Carregant… <em>/ Loading…</em></p>
     </div>
@@ -50,6 +51,15 @@
       <button id="muni-close" type="button" aria-label="Tanca / Close">×</button>
       <div id="muni-body"></div>
     </aside>
+    <section id="tour" hidden>
+      <div id="tour-caption" aria-live="polite"></div>
+      <div id="tour-controls">
+        <button id="tour-prev" type="button" aria-label="Anterior / Previous">◀</button>
+        <button id="tour-pause" type="button" aria-label="Pausa / Pause">❚❚</button>
+        <button id="tour-next" type="button" aria-label="Següent / Next">▶</button>
+        <button id="tour-exit" type="button" aria-label="Surt / Exit">✕ Surt <em>/ Exit</em></button>
+      </div>
+    </section>
     <footer id="attribution"></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

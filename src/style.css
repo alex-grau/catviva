@@ -118,3 +118,59 @@ em { color: var(--muted); font-style: normal; }
 }
 
 #panel #legend-note { font-size: 10.5px; line-height: 1.35; margin-top: 6px; }
+
+#tour-start {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+#tour-start:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* Tour (TV) mode: hide the working UI, show big captions. */
+body.touring #panel, body.touring #muni { display: none; }
+#tour[hidden] { display: none; }
+#tour-caption {
+  position: absolute;
+  left: 4vw;
+  bottom: calc(var(--footer-h, 60px) + 3vh);
+  max-width: min(46vw, 720px);
+  padding: 1.2vw 1.6vw;
+  background: rgba(20, 24, 28, 0.78);
+  border-radius: 10px;
+  font-size: clamp(15px, 1.5vw, 28px);
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.8s, transform 0.8s;
+}
+#tour-caption.show { opacity: 1; transform: none; }
+#tour-caption h2 { margin: 0 0 0.4em; font-size: 1.8em; line-height: 1.1; }
+#tour-caption p { margin: 0.5em 0 0; }
+#tour-caption .t-step { font-size: 0.65em; color: var(--muted); letter-spacing: 0.08em; }
+#tour-caption .t-src { display: block; font-size: 0.6em; color: var(--muted); margin-top: 0.15em; }
+#tour-controls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 6px;
+}
+#tour-controls button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  #tour-caption { left: 12px; right: 12px; max-width: none; bottom: calc(var(--footer-h, 120px) + 12px); font-size: 15px; padding: 12px 14px; }
+}
