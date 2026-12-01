@@ -3,8 +3,10 @@
 // which returns all 947 municipalities in one response. Joined to ICGC
 // boundaries by CODIMUNI (6-digit INE code incl. check digit).
 //
-// POPULATION: the app uses ONLY f171 (see DATA_PLAN.md). Do not add f321 or
-// f262 here; density is derived from f171 / f271 below.
+// POPULATION: the app uses ONLY f171 (see DATA_PLAN.md). Do not add f321.
+// Density is Idescat's official f262. In bulk mode it equals f171 / f271
+// (checked 2026-12-01 for all 947 municipalities); the script fails if that
+// ever stops holding, because then f262 would rest on another population figure.
 import {
   fetchCached, readJson, writeOutput, registerSources, downloadDate, fail, log, round, IDESCAT_TERMS,
 } from './lib/common.ts';
@@ -26,6 +28,7 @@ export const INDICATORS = [
   { id: 'f308', key: 'unemployed' },   // Atur registrat (mitjana anual)
   { id: 'f216', key: 'hotelBeds' },    // Places d'hotels
   { id: 'f345', key: 'agriArea' },     // Superfície agrícola utilitzada, ha
+  { id: 'f262', key: 'density' },      // Densitat, hab./km² (official; = f171 / f271)
 ] as const;
 type IndicatorKey = (typeof INDICATORS)[number]['key'];
 
@@ -112,27 +115,24 @@ async function main() {
     .map(([code, p]) => {
       const v = values.get(code)! as Record<IndicatorKey, number | null>;
       comarques[String(p.CODICOMAR)] = String(p.NOMCOMAR);
-      const density = v.pop !== null && v.area ? round(v.pop / v.area, 1) : null;
+      // f262 must be consistent with the single population figure f171.
+      if (v.density !== null && v.pop !== null && v.area) {
+        const calc = v.pop / v.area;
+        if (Math.abs(calc - v.density) > Math.max(0.1, calc * 0.001)) {
+          fail(`f262 density ${v.density} for ${code} != f171/f271 = ${round(calc, 1)} — Idescat now bases density on a different population; review DATA_PLAN.md §4`);
+        }
+      }
       return {
         code,
         name: String(p.NOMMUNI),
         comarca: String(p.CODICOMAR),
         ...v,
-        density, // derived: f171 / f271
       };
     });
 
   await writeOutput('municipalities.json', {
     populationIndicator: 'f171',
-    indicators: {
-      ...meta,
-      density: {
-        label: { ca: 'Densitat (calculada: f171 / f271)', en: 'Density (derived: f171 / f271)' },
-        unit: { ca: 'hab./km²', en: 'inh./km²' },
-        year: meta.pop.year,
-        source: 'Derived from Idescat EMEX f171 and f271',
-      },
-    },
+    indicators: meta,
     comarques,
     municipalities,
     emexLink: 'https://www.idescat.cat/emex/?id={code}&lang={lang}',

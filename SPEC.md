@@ -38,6 +38,13 @@ The data rules in `CLAUDE.md` apply to everything below.
   Low-poly decorations per type (trees, peaks, buildings), animated sea.
 - Hover a hex: show its values and sources. Click: show the municipality
   panel (Idescat figures, each with its source).
+- **Municipality selection must work from the municipality boundaries
+  (`boundaries-municipis.json`), not only from hexes.** A hex belongs to the
+  municipality containing its centre, so some small municipalities have no
+  hex at all: 1 at r8 (Puigdàlber, 0.4 km²) and 21 at r7 (up to 7.6 km²,
+  e.g. Castellfollit de la Roca, Premià de Mar). Picking on the map must hit-test
+  the boundary polygons (or offer search/a list), so every one of the
+  947 municipalities can be selected at either resolution.
 - Overlay modes: colour hexes by any indicator (population, % reservoir
   full, heritage density) instead of terrain.
 

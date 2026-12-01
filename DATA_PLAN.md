@@ -16,7 +16,7 @@ hex map. We treat them as the same and say so in each script. EPSG:25831
 |---|------|-----------|--------|
 | 1 | Terrain (DEM) | ICGC | ✅ 5 m COG, read at 20 m (ICGC has no 15 m file, see below) |
 | 2 | Boundaries | ICGC | ✅ |
-| 3 | Land cover (MCSC 2024) | ICGC/CREAF | ✅ legend still to be confirmed in step 2 |
+| 3 | Land cover (MCSC 2024) | ICGC/CREAF | ✅ legend confirmed in step 2 (41-class spec, Annex D) |
 | 4 | Municipal statistics | Idescat EMEX | ✅ |
 | 5a | Reservoirs, internal basins | ACA (Dades Obertes) | ✅ |
 | 5b | Reservoirs, Ebre basin | CHE | ❌ not feasible (PDF only) |
@@ -130,9 +130,17 @@ The whole app (panel, hover, overlays, tour captions and any derived figures)
 uses **one** population figure: **`f171` "Població" (total, from the "Població.
 Per grups d'edat" table), source: "Idescat, a partir del Cens de població
 anual de l'INE", reference year 2025** (as returned on 2026-12-01).
-`f321` (population by sex) and `f262` (Idescat's density) are **not** fetched,
-so no second population figure can sneak in. Density is computed as
-`f171 / f271` in the build script and labelled "derived from f171 and f271".
+`f321` (population by sex) is **not** fetched, so no second population figure
+can sneak in.
+
+**Density uses Idescat's official `f262`** ("Densitat", hab./km²), not a figure
+we calculate. Checked 2026-12-01: in bulk mode f262 is labelled 2025 and equals
+`round(f171 / f271, 1)` for **all 947** municipalities, so it rests on the same
+population as f171. `fetch-municipalities.ts` fails loudly if a municipality's
+f262 ever differs from f171/f271 (by more than 0.1 or 0.1%). That would mean
+Idescat had switched density to another population base.
+(In single-municipality mode f262 is the 2026 (p) figure, based on f321. That's
+why we only use bulk mode.)
 
 ### Indicators fetched
 
@@ -149,6 +157,7 @@ so no second population figure can sneak in. Density is computed as
 | 2 | f308 | Registered unemployment, annual mean | people |
 | 2 | f216 | Hotel beds | beds |
 | 3 | f345 | Used agricultural area | ha |
+| 3 | f262 | Density (official, = f171 / f271) | inh./km² |
 
 The age groups (f167, f28, f29) and f73 come from the same census as f171,
 so their shares are computed against f171. Missing values stay `null` and are
@@ -261,7 +270,7 @@ those features.
 | `landcover-legend.json` | 3: pixel class → official code, name, our terrain group | 3 kB |
 | `boundaries-catalunya.json` | 2 (1:250 000) | 0.6 MB |
 | `boundaries-comarques.json`, `boundaries-municipis.json` | 2 (1:1 000 000, 4 decimals) | 0.8 / 2.3 MB |
-| `municipalities.json` | 4 (f171 population only, plus a derived density) | 0.2 MB |
+| `municipalities.json` | 4 (f171 as the only population figure; official f262 density) | 0.2 MB |
 | `water.json` | 6a standing water (42 reservoirs, 95 lakes) + 5a ACA readings | 0.2 MB |
 | `rivers.json` | 6a, rivers ≥ 20 km, simplified to ~30 m | 0.4 MB |
 | `peaks.json` | 6b + 1 (11,088 peaks) | 0.8 MB |

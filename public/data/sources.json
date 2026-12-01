@@ -119,9 +119,9 @@
       "downloaded": "2026-12-01"
     },
     {
-      "name": "Idescat, El municipi en xifres (EMEX) — f345",
+      "name": "Idescat, El municipi en xifres (EMEX) — f345,f262",
       "publisher": "Institut d'Estadística de Catalunya (Idescat)",
-      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f345&tipus=mun&lang=ca",
+      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f345,f262&tipus=mun&lang=ca",
       "licence": "Idescat API terms of use (attribution required)",
       "downloaded": "2026-12-01"
     }
