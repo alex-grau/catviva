@@ -53,7 +53,7 @@ The data rules in `CLAUDE.md` apply to everything below.
 - [x] **1. Data plan.** Investigate the sources and write `DATA_PLAN.md`
   with the exact endpoints/datasets you verified (URL, format, licence,
   coordinate system, update frequency). Then STOP and wait for my OK.
-- [ ] **2. Data scripts.** Build the scripts and show me sample outputs
+- [x] **2. Data scripts.** Build the scripts and show me sample outputs
   (a few hex records, a few municipalities).
 - [ ] **3. Grey hex map.** Build the hex view with ONLY elevation, all hexes
   grey. Check that the Pyrenees are high and the Delta de l'Ebre is flat

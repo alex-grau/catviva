@@ -80,12 +80,22 @@ mean, min and max. Peak heights (section 6b) are also sampled from this DEM.
 - **Updates:** yearly (file last modified 2026-03-12)
 - **Legend specification:** https://datacloud.ide.cat/especificacions/cobertes-sol-v1r0-esp-01ca-20160919.pdf (PDF, responds 200)
 
-**To check in step 2:**
-- Whether the overviews were built with nearest/mode resampling. "Average"
-  resampling would produce invalid class codes, so we would have to read
-  full-resolution windows instead.
-- That the class codes in the 2016 spec PDF match the codes in the 2024 raster.
-  If they don't, I'll stop and ask.
+**Checked in step 2 (2026-12-01):**
+- **Overviews:** they use nearest-neighbour resampling. In 2048×2048 m windows (Montseny,
+  Lleida plain, Barcelona), every 16 m overview value is a class present at full
+  resolution, and 79–89% match the top-left full-resolution pixel of their block. We use the
+  **16 m overview** (16703 × 16201 px, ~270 MB uncompressed).
+- **Legend:** the 2016 spec above uses 3-digit codes (111…660), but the raster holds
+  **pixel values 1–41**. The mapping comes from the spec of the simplified 41-class map:
+  https://datacloud.ide.cat/especificacions/cobertes-sol-2009-simplificat-v1r0-esp-02ca-20191113.pdf
+  (§2.1.1 says the GeoTIFF values follow the 41 classes "entre parèntesi a la columna Codi
+  nivell 2" of Annex D, and §2.3 gives the names). Annex D, as extracted: 111→1 … 116→6,
+  221→7 … 234→20, 341→21 … 355→35, 461→36 … 466→41. The table is in `scripts/lib/landcover.ts`.
+- **The 2024 raster uses the same coding:** spot checks gave Pantà de Sau = 36
+  (embassaments), Estany de Banyoles = 37 (llacs), El Prat airport = 33 (zones
+  aeroportuàries), Pica d'Estats = 18 (roquissars i congestes), Plaça de Catalunya = 26
+  (zones verdes).
+- The sea is **0 = nodata** in the 2024 raster (class 41 "mar" doesn't appear).
 
 Plan: dominant class per hex = the mode of the pixels in a 16 m overview (or
 sampled at full resolution if needed). Classes are grouped into about 8 map
@@ -96,36 +106,59 @@ terrain types in a documented lookup table.
 - **Docs:** https://www.idescat.cat/dev/api/emex/?lang=en
 - **List of municipalities:** `https://api.idescat.cat/emex/v1/nodes.json?lang=en`
   returns 947 `mun` nodes nested by comarca. IDs are the same 6-digit code as ICGC `CODIMUNI`.
-- **Data for one municipality (all indicators):** `https://api.idescat.cat/emex/v1/dades.json?id={CODIMUNI}&lang={ca|en}`
-- **Data for chosen indicators:** `https://api.idescat.cat/emex/v1/dades.json?id={CODIMUNI}&i=f171,f271&lang=en`
-- **Format:** JSON. Groups `gg.g[]` → tables `tt.t[]` → fields `ff.f[]`. Each field has
-  `id`, `c` (label), `u` (unit), `r` (reference year) and `v` = `"municipality,comarca,Catalonia"`.
-  `_` means no data. Each table has an `l` link to the Idescat source page, which we use for attribution.
-- **Indicators checked** (listed from the full response for Barcelona, 080193; 232 indicators in total):
+- **Bulk query, used by the scripts:** `https://api.idescat.cat/emex/v1/dades.json?i={up to 5 ids}&tipus=mun&lang={ca|en}`
+  - The docs (§1.2.1.2, Ex. 3) say: "Data can also be requested for a limited number
+    of indicators (5) for all territorial areas". `tipus=mun` limits the response to municipalities.
+  - Checked 2026-12-01: `i=f171,f321,f271,f262,f258&tipus=mun` returns HTTP 200, 78 kB,
+    and 947 `cols` with a 947-value vector per indicator. A 6th indicator happened to work too,
+    but we stay within the documented 5 per call.
+  - So all indicators take **⌈N/5⌉ requests** in total (3 for the list below), cached in `/data-raw`.
+- **Bulk format:** `fitxes.cols.col[]` = the municipalities in order (`id`, `content` = name).
+  `fitxes.indicadors.i[]` = one entry per indicator with `id`, `c` (label), `u` (unit),
+  `r` (reference year), `s` (source text) and `v` = comma-separated values in the same order as `cols`.
+  `_` means no data. Bulk entries have no per-municipality `l` link.
+- **Common-source caveat (from the docs):** in bulk mode the API uses the source common
+  to all areas, so the year/source can differ from a single-municipality request.
+  For example, in bulk mode f271 is labelled 2025, but for Barcelona alone it is 2026 (p).
+  We store `r` and `s` exactly as returned by the bulk response.
+- **Single-municipality query (not used by the scripts):** `https://api.idescat.cat/emex/v1/dades.json?id={CODIMUNI}&lang={ca|en}`
+  returns all 232 indicators. It was used once, for Barcelona (080193), to find the indicator IDs below.
 
-  | id | Indicator | Unit | Ref. year |
-  |----|-----------|------|-----------|
-  | f171 | Population, total (by age groups) | people | 2025 |
-  | f321 | Population, total (by sex) | people | 2026 |
-  | f271 | Surface area | km² | 2026 (p) |
-  | f262 | Density | inh./km² | 2026 (p) |
-  | f258 | Altitude | m | 2013 |
-  | f328 / f329 | Longitude / latitude | ° | 2013 |
-  | f167, f27, f28, f29 | Population 0–14, 15–64, 65–84, 85+ | people | 2025 |
-  | f73 | Population born abroad | people | 2025 |
-  | f187 / f188 | Births / deaths | people | 2025 |
-  | f385 | Small-area socioeconomic index | index | 2024 (p) |
-  | f308 | Registered unemployment, total | people | 2025 |
-  | f216 | Hotel beds | beds | 2025 |
-  | f345 | Used agricultural area | ha | 2020 |
+### Population indicator: **f171 only**
 
-  `f3`/`f4` (GDP per capita) is only available for some municipalities.
-  Barcelona has a value, but the comarca value is `_`.
-  The script will store whatever exists and never fill gaps.
-- **Join:** `CODIMUNI` (ICGC) = EMEX `id`.
-- **Licence / terms:** Idescat API terms of use. You must credit the source
-  (link to idescat.cat or the `l` links). Requests must be rate-limited and
-  cached. So: 947 requests, one at a time, with a delay, cached in `/data-raw`.
+The whole app (panel, hover, overlays, tour captions and any derived figures)
+uses **one** population figure: **`f171` "Població" (total, from the "Població.
+Per grups d'edat" table), source: "Idescat, a partir del Cens de població
+anual de l'INE", reference year 2025** (as returned on 2026-12-01).
+`f321` (population by sex) and `f262` (Idescat's density) are **not** fetched,
+so no second population figure can sneak in. Density is computed as
+`f171 / f271` in the build script and labelled "derived from f171 and f271".
+
+### Indicators fetched
+
+| Batch | id | Indicator | Unit |
+|-------|----|-----------|------|
+| 1 | f171 | **Population (the only population figure)** | people |
+| 1 | f271 | Surface area | km² |
+| 1 | f258 | Altitude of the town centre | m |
+| 1 | f73 | Population born abroad | people |
+| 1 | f385 | Small-area socioeconomic index | index |
+| 2 | f167 | Population aged 0–14 | people |
+| 2 | f28 | Population aged 65–84 | people |
+| 2 | f29 | Population aged 85+ | people |
+| 2 | f308 | Registered unemployment, annual mean | people |
+| 2 | f216 | Hotel beds | beds |
+| 3 | f345 | Used agricultural area | ha |
+
+The age groups (f167, f28, f29) and f73 come from the same census as f171,
+so their shares are computed against f171. Missing values stay `null` and are
+never filled.
+
+- **Join:** `CODIMUNI` (ICGC) = the EMEX `cols` `id`. The script fails if any
+  of the 947 codes doesn't match.
+- **Licence / terms:** Idescat API terms of use. You must credit the source by linking
+  to idescat.cat. The municipality panel links to `https://www.idescat.cat/emex/?id={CODIMUNI}&lang=ca`
+  (checked: 200, "El municipi en xifres"). Requests are kept to a minimum (3 calls) and cached.
 - **Updates:** depends on the indicator (yearly or monthly). Each field has an `updated` timestamp.
 
 ## 5a. Reservoirs: ACA, Catalonia's internal basins
@@ -201,17 +234,38 @@ hex flag, heritage layer or heritage-density overlay. If an official
 Catalonia-wide source turns up later, verify it, add it here, and re-enable
 those features.
 
-## Output files (planned, in `/public/data`)
+## Processing decisions (made in step 2)
 
-| File | From |
-|------|------|
-| `hexes-r8.json`, `hexes-r7.json` | 1, 2, 3, 6a |
-| `boundaries-comarques.json`, `boundaries-municipis.json` | 2 (simplified) |
-| `municipalities.json` | 4 |
-| `reservoirs.json` | 5a + 6a |
-| `rivers.json` | 6a (simplified) |
-| `peaks.json` | 6b + 1 |
-| `sources.json` | everything: source, URL, licence, download date |
+- **DEM cache:** the 20 m overview is stored as Int16 decimetres (0.1 m precision,
+  nodata -32768) in `data-raw/rasters/dem-20m.bin`.
+- **Main rivers:** INSPIRE `Watercourse` features have **no names and no stream
+  order**, and they don't share endpoints. But each feature is a whole river from
+  source to mouth or confluence (e.g. `EBSE00300`, 275.5 km = Segre; `TE0000100`,
+  215.5 km = Ter). So "main river" = **length ≥ 20 km** (156 of 3302). The same rule
+  is used for the rivers layer and the hex river flag.
+- **Hex membership:** a cell belongs to Catalonia if its centre is inside the ICGC
+  1:50 000 boundary (h3-js `polygonToCells`). That gives 45,221 cells at r8 and
+  6,453 at r7. The municipality is the one containing the cell centre.
+- **Hex land cover:** the mode of the 16 m pixels inside the cell, ignoring nodata. The
+  hex's `water` flag is computed separately from the hydrography polygons, so a
+  reservoir hex can be mostly forest and still be marked as water.
+- **Peak heights:** the maximum DEM value within ±1 pixel (±20 m) of the named point.
+  They are labelled "DEM" in the output. Pica d'Estats comes out at 3139 m (official
+  summit height 3143 m; the gap is the 20 m resolution).
+
+## Output files (in `/public/data`)
+
+| File | From | Size |
+|------|------|------|
+| `hexes-r8.json`, `hexes-r7.json` | 1, 2, 3, 6a: one row per cell `[h3, elevMean, elevMin, elevMax, landcover, municipality, comarca, flags, water]` | 2.5 MB / 0.35 MB |
+| `landcover-legend.json` | 3: pixel class → official code, name, our terrain group | 3 kB |
+| `boundaries-catalunya.json` | 2 (1:250 000) | 0.6 MB |
+| `boundaries-comarques.json`, `boundaries-municipis.json` | 2 (1:1 000 000, 4 decimals) | 0.8 / 2.3 MB |
+| `municipalities.json` | 4 (f171 population only, plus a derived density) | 0.2 MB |
+| `water.json` | 6a standing water (42 reservoirs, 95 lakes) + 5a ACA readings | 0.2 MB |
+| `rivers.json` | 6a, rivers ≥ 20 km, simplified to ~30 m | 0.4 MB |
+| `peaks.json` | 6b + 1 (11,088 peaks) | 0.8 MB |
+| `sources.json` | source, URL, licence and download date for every file above | 8 kB |
 
 ## Tooling notes
 

@@ -1,0 +1,175 @@
+{
+  "boundaries-catalunya.json": [
+    {
+      "name": "Divisions administratives de Catalunya, 1:250 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/divisions-administratives-catalunya-250000.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Metadata: https://catalegs.ide.cat/geonetwork/srv/cat/catalog.search#/metadata/divisions-administratives-v2r2-20260120"
+    }
+  ],
+  "boundaries-comarques.json": [
+    {
+      "name": "Divisions administratives de Catalunya, 1:1 000 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/divisions-administratives-comarques-1000000.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Metadata: https://catalegs.ide.cat/geonetwork/srv/cat/catalog.search#/metadata/divisions-administratives-v2r2-20260120"
+    }
+  ],
+  "boundaries-municipis.json": [
+    {
+      "name": "Divisions administratives de Catalunya, 1:1 000 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/divisions-administratives-municipis-1000000.json",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Metadata: https://catalegs.ide.cat/geonetwork/srv/cat/catalog.search#/metadata/divisions-administratives-v2r2-20260120"
+    }
+  ],
+  "hexes-r7.json": [
+    {
+      "name": "Model d'elevacions del terreny de Catalunya 5 m (2021-2023)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "20 m overview"
+    },
+    {
+      "name": "Mapa de Cobertes del Sòl de Catalunya (MCSC) 2024",
+      "publisher": "ICGC / CREAF",
+      "url": "https://datacloud.icgc.cat/datacloud/cobertes-sol/vigent/tif_unzip/cobertes-sol.tif",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "16 m overview"
+    },
+    {
+      "name": "Divisions administratives de Catalunya, 1:50 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01"
+    },
+    {
+      "name": "Hidrografia INSPIRE de Catalunya (física)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.ide.cat/geodades/inspire-hidrografia/inspire-hidrografia-fisica-etrs89-geo.gml",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01"
+    }
+  ],
+  "hexes-r8.json": [
+    {
+      "name": "Model d'elevacions del terreny de Catalunya 5 m (2021-2023)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "20 m overview"
+    },
+    {
+      "name": "Mapa de Cobertes del Sòl de Catalunya (MCSC) 2024",
+      "publisher": "ICGC / CREAF",
+      "url": "https://datacloud.icgc.cat/datacloud/cobertes-sol/vigent/tif_unzip/cobertes-sol.tif",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "16 m overview"
+    },
+    {
+      "name": "Divisions administratives de Catalunya, 1:50 000",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/divisions-administratives/vigent/json_unzip/",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01"
+    },
+    {
+      "name": "Hidrografia INSPIRE de Catalunya (física)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.ide.cat/geodades/inspire-hidrografia/inspire-hidrografia-fisica-etrs89-geo.gml",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01"
+    }
+  ],
+  "landcover-legend.json": [
+    {
+      "name": "Mapa de Cobertes del Sòl de Catalunya de 2009 amb llegenda simplificada a 41 classes — especificacions tècniques (Annex D)",
+      "publisher": "ICGC / CREAF",
+      "url": "https://datacloud.ide.cat/especificacions/cobertes-sol-2009-simplificat-v1r0-esp-02ca-20191113.pdf",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "\"terrain\" grouping is our own presentation choice"
+    }
+  ],
+  "municipalities.json": [
+    {
+      "name": "Idescat, El municipi en xifres (EMEX) — f171,f271,f258,f73,f385",
+      "publisher": "Institut d'Estadística de Catalunya (Idescat)",
+      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f171,f271,f258,f73,f385&tipus=mun&lang=ca",
+      "licence": "Idescat API terms of use (attribution required)",
+      "downloaded": "2026-12-01"
+    },
+    {
+      "name": "Idescat, El municipi en xifres (EMEX) — f167,f28,f29,f308,f216",
+      "publisher": "Institut d'Estadística de Catalunya (Idescat)",
+      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f167,f28,f29,f308,f216&tipus=mun&lang=ca",
+      "licence": "Idescat API terms of use (attribution required)",
+      "downloaded": "2026-12-01"
+    },
+    {
+      "name": "Idescat, El municipi en xifres (EMEX) — f345",
+      "publisher": "Institut d'Estadística de Catalunya (Idescat)",
+      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f345&tipus=mun&lang=ca",
+      "licence": "Idescat API terms of use (attribution required)",
+      "downloaded": "2026-12-01"
+    }
+  ],
+  "peaks.json": [
+    {
+      "name": "Noms geogràfics INSPIRE de Catalunya",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.ide.cat/geodades/inspire-noms-geografics/inspire-noms-geografics-etrs89-geo.zip",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "NamedPlace with localType \"Elevació 2 (cim, pic, tossal, turó...)\""
+    },
+    {
+      "name": "Model d'elevacions del terreny de Catalunya 5 m (2021-2023)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-5m-2021-2023.tif",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Peak heights sampled from the 20 m overview"
+    }
+  ],
+  "rivers.json": [
+    {
+      "name": "Hidrografia INSPIRE de Catalunya (física)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.ide.cat/geodades/inspire-hidrografia/inspire-hidrografia-fisica-etrs89-geo.gml",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "Watercourses >= 20 km, simplified to ~30 m"
+    }
+  ],
+  "water.json": [
+    {
+      "name": "Hidrografia INSPIRE de Catalunya (física)",
+      "publisher": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+      "url": "https://datacloud.ide.cat/geodades/inspire-hidrografia/inspire-hidrografia-fisica-etrs89-geo.gml",
+      "licence": "CC BY 4.0",
+      "downloaded": "2026-12-01",
+      "note": "StandingWater polygons, simplified to ~15 m"
+    },
+    {
+      "name": "Quantitat d'aigua als embassaments de les Conques Internes de Catalunya (dades diàries)",
+      "publisher": "Agència Catalana de l'Aigua (ACA)",
+      "url": "https://analisi.transparenciacatalunya.cat/d/gn9e-3qhr",
+      "licence": "Llicència oberta d'ús d'informació – Catalunya",
+      "downloaded": "2026-12-01",
+      "note": "Latest reading per reservoir. API: https://analisi.transparenciacatalunya.cat/resource/gn9e-3qhr.json?$where=dia%20%3E%3D%20'2026-11-17'&$order=dia DESC&$limit=1000"
+    }
+  ]
+}

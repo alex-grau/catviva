@@ -1,0 +1,35 @@
+{
+  "name": "catalunya-viva",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "data": "node scripts/run-all.ts",
+    "data:boundaries": "node scripts/fetch-boundaries.ts",
+    "data:municipalities": "node scripts/fetch-municipalities.ts",
+    "data:water": "node scripts/fetch-water.ts",
+    "data:peaks": "node scripts/fetch-peaks.ts",
+    "data:rasters": "node scripts/fetch-rasters.ts",
+    "data:hexes": "node scripts/build-hexes.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "h3-js": "4.5.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "geotiff": "3.0.5",
+    "proj4": "2.23.0",
+    "saxes": "6.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}
