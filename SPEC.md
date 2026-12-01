@@ -49,8 +49,13 @@ The data rules in `CLAUDE.md` apply to everything below.
   full, heritage density) instead of terrain.
 
 ## App
-- Vite + TypeScript + Three.js. Static site, deployable to Netlify/Vercel.
-  A GitHub Action re-runs `npm run data` weekly.
+- Vite + TypeScript + Three.js. Static site, hosted on GitHub Pages (built
+  and deployed by a GitHub Action on every push to `main`).
+- A weekly GitHub Action refreshes only the fast-changing data (Idescat
+  figures, ACA reservoir levels: `npm run data:refresh`), commits it and
+  redeploys. Rebuilding terrain, land cover and the hex grid (`npm run data`)
+  stays manual: run it locally or trigger the same workflow by hand with
+  "full".
 - Toggleable layers: comarca borders, municipality borders, rivers,
   reservoirs (coloured by % full), heritage sites.
 - Tour mode: the camera auto-flies between places with captions (for a TV).
@@ -73,7 +78,10 @@ The data rules in `CLAUDE.md` apply to everything below.
   - [x] overlay modes (heritage density left out)
   - [x] tour mode
   - [x] Catalan/English UI
-- [ ] **5. Deploy.** Netlify/Vercel config and the weekly GitHub Action.
+- [x] **5. Deploy.** GitHub Pages (instead of Netlify/Vercel):
+  `.github/workflows/deploy.yml` builds and deploys on every push to `main`;
+  `.github/workflows/refresh-data.yml` runs the weekly fast refresh (or a full
+  rebuild by hand), commits changed data and redeploys.
 
 After each step: run the app, fix errors, commit with a clear message, and
 tick the step here.

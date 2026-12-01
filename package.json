@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "data": "node scripts/run-all.ts",
+    "data:refresh": "node scripts/refresh.ts",
     "data:boundaries": "node scripts/fetch-boundaries.ts",
     "data:municipalities": "node scripts/fetch-municipalities.ts",
     "data:water": "node scripts/fetch-water.ts",

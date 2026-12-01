@@ -4,14 +4,19 @@
 //  - ACA daily reservoir levels (Socrata gn9e-3qhr), joined to the ICGC
 //    StandingWater polygons through an explicit name table.
 //
+// `--aca-only` (used by the weekly refresh, `npm run data:refresh`): keep
+// water.json's polygons and order exactly as they are (the hex files index
+// into that order) and update only the ACA readings and their source entry.
+//
 // Main rivers: each INSPIRE Watercourse feature is a whole river from source
 // to mouth/confluence (e.g. Segre 275 km). Features have no names or stream
 // order, so "main river" = length >= MIN_RIVER_KM. Used for both the river
 // layer and the hex river flag.
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  fetchCached, writeOutput, registerSources, downloadDate, fail, log, round, RAW_DIR, CC_BY_4, GENCAT_OPEN,
+  fetchCached, writeOutput, registerSources, downloadDate, fail, log, round, RAW_DIR, OUT_DIR, CC_BY_4, GENCAT_OPEN,
+  readJson, type SourceRef,
 } from './lib/common.ts';
 import { readFeatures, find, findAll, textOf, posListLonLat, assert4258 } from './lib/gml.ts';
 import { simplifyLine, roundCoords, type Polygon } from './lib/geo.ts';
@@ -98,7 +103,7 @@ async function fetchAca() {
   const url = `${ACA_API}?$where=${encodeURIComponent(`dia >= '${since}'`)}&$order=dia DESC&$limit=1000`;
   const rel = 'aca/gn9e-3qhr-latest.json';
   const path = await fetchCached(url, rel, { maxAgeHours: 12, expectType: /json/ });
-  const rows = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8')) as AcaRow[];
+  const rows = JSON.parse(await readFile(path, 'utf8')) as AcaRow[];
   if (!Array.isArray(rows) || !rows.length) fail('ACA gn9e-3qhr returned no rows for the last 14 days');
   for (const k of ['dia', 'estaci', 'percentatge_volum_embassat', 'volum_embassat'] as const) {
     if (!(k in rows[0])) fail(`ACA gn9e-3qhr: column ${k} missing — format changed?`);
@@ -112,6 +117,47 @@ async function fetchAca() {
   }
   for (const s of Object.keys(ACA_TO_ICGC)) if (!latest.has(s)) fail(`ACA station "${s}" has no reading in the last 14 days`);
   return { url, rel, latest };
+}
+
+const num = (s?: string) => (s === undefined || s === '' ? null : Number(s));
+const acaRecord = (r: AcaRow) => ({
+  station: r.estaci,
+  date: r.dia.slice(0, 10),
+  percentFull: num(r.percentatge_volum_embassat),
+  volumeHm3: num(r.volum_embassat),
+  levelM: num(r.nivell_absolut),
+});
+const acaSource = async (acaUrl: string, acaRel: string): Promise<SourceRef> => ({
+  name: "Quantitat d'aigua als embassaments de les Conques Internes de Catalunya (dades diàries)",
+  publisher: "Agència Catalana de l'Aigua (ACA)",
+  url: ACA_PAGE,
+  licence: GENCAT_OPEN,
+  downloaded: await downloadDate(acaRel),
+  note: `Latest reading per reservoir. API: ${acaUrl}`,
+});
+
+/** Weekly refresh: new ACA readings into the existing water.json. */
+async function acaOnly() {
+  console.log('▶ water: ACA readings only');
+  const path = join(OUT_DIR, 'water.json');
+  const water = await readJson<{ standing: { name: string; aca: unknown }[] }>(path);
+  if (!Array.isArray(water.standing) || !water.standing.length) fail('public/data/water.json has no standing water — run the full `npm run data` first');
+  const { url, rel, latest } = await fetchAca();
+  for (const [aca, icgc] of Object.entries(ACA_TO_ICGC)) {
+    const matches = water.standing.filter((s) => s.name === icgc);
+    if (matches.length !== 1) fail(`water.json: expected one "${icgc}" (for ACA "${aca}"), found ${matches.length}`);
+    matches[0].aca = acaRecord(latest.get(aca)!);
+  }
+  await writeOutput('water.json', water);
+  const all = await readJson<Record<string, SourceRef[]>>(join(OUT_DIR, 'sources.json'));
+  const src = all['water.json'];
+  if (!src) fail('sources.json has no entry for water.json');
+  const i = src.findIndex((s) => s.url === ACA_PAGE);
+  if (i < 0) fail('sources.json: water.json has no ACA source entry');
+  src[i] = await acaSource(url, rel);
+  await registerSources('water.json', src);
+  const dates = [...latest.values()].map((r) => r.dia.slice(0, 10)).sort();
+  log(`${latest.size} ACA readings, ${dates[0]} … ${dates[dates.length - 1]}`);
 }
 
 async function main() {
@@ -140,7 +186,6 @@ async function main() {
     if (!byName.has(icgc)) fail(`ICGC StandingWater "${icgc}" (for ACA "${aca}") not found`);
     levels.set(icgc, latest.get(aca)!);
   }
-  const num = (s?: string) => (s === undefined || s === '' ? null : Number(s));
   const kinds: Record<string, number> = {};
   const water = hydro.standing.map((s) => {
     kinds[s.kind] = (kinds[s.kind] ?? 0) + 1;
@@ -150,15 +195,7 @@ async function main() {
       name: s.name,
       kind: s.kind,
       polygons: s.polygons.map((p) => p.map((ring) => roundCoords(simplifyLine(ring, 15 / 111000)))),
-      aca: r
-        ? {
-            station: r.estaci,
-            date: r.dia.slice(0, 10),
-            percentFull: num(r.percentatge_volum_embassat),
-            volumeHm3: num(r.volum_embassat),
-            levelM: num(r.nivell_absolut),
-          }
-        : null,
+      aca: r ? acaRecord(r) : null,
     };
   });
   log(`standing water kinds: ${JSON.stringify(kinds)}`);
@@ -174,15 +211,8 @@ async function main() {
   await registerSources('rivers.json', [{ ...hydroSrc, note: `Watercourses >= ${MIN_RIVER_KM} km, simplified to ~30 m` }]);
   await registerSources('water.json', [
     { ...hydroSrc, note: 'StandingWater polygons, simplified to ~15 m' },
-    {
-      name: "Quantitat d'aigua als embassaments de les Conques Internes de Catalunya (dades diàries)",
-      publisher: "Agència Catalana de l'Aigua (ACA)",
-      url: ACA_PAGE,
-      licence: GENCAT_OPEN,
-      downloaded: await downloadDate(acaRel),
-      note: `Latest reading per reservoir. API: ${acaUrl}`,
-    },
+    await acaSource(acaUrl, acaRel),
   ]);
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) await (process.argv.includes('--aca-only') ? acaOnly() : main());

@@ -27,7 +27,7 @@ step-by-step plan are in `SPEC.md`; verified data sources are in
 
 ## Tech stack
 - Vite + TypeScript + Three.js; H3 (h3-js) for the hex grid.
-- Static site, no backend. Deployable to Netlify/Vercel.
+- Static site, no backend. Hosted on GitHub Pages (see `.github/workflows/`).
 - Coordinates: official data is usually EPSG:25831; reproject explicitly
   and document it in the script.
 

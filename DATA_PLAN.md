@@ -307,6 +307,19 @@ Portbou are outside the boundary but pass the rules, so they may be French hills
 | `sea-r8.json`, `sea-r7.json` | 8 + 2: sea cells `[h3, coastKm]` (13,793 / 1,966) | 0.33 MB / 0.05 MB |
 | `sources.json` | source, URL, licence and download date for every file above | 8 kB |
 
+## Refresh schedule
+
+- **Weekly (automatic):** `npm run data:refresh`, run by
+  `.github/workflows/refresh-data.yml` on Mondays. It refreshes only the
+  fast-changing sources: Idescat EMEX (§4) → `municipalities.json`, and ACA
+  readings (§5a) → the `aca` fields of `water.json`. With `--aca-only`,
+  `fetch-water.ts` keeps `water.json`'s polygons and order exactly as they
+  are (the hex files index into that order). `sources.json` download dates
+  are updated for those two files only.
+- **Manual:** `npm run data` rebuilds everything (DEM, land cover,
+  boundaries, hydrography, coastline, peaks, hexes, sea). Run it locally, or
+  trigger the "Refresh data" workflow by hand with **full** ticked.
+
 ## Tooling notes
 
 - There's no GDAL on this machine. Plan: the Node scripts use `geotiff`

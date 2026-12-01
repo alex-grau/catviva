@@ -1,0 +1,83 @@
+# Refresh the data and redeploy.
+#  - Weekly (Mondays 05:17 UTC): only the fast-changing data, `npm run data:refresh`
+#    (Idescat EMEX figures → municipalities.json, ACA reservoir readings → water.json).
+#  - By hand (Actions tab → Refresh data → Run workflow): the same, or tick
+#    "full" to rebuild everything with `npm run data` (terrain, land cover,
+#    boundaries, hydrography, coastline, peaks, hex grid, sea). The full
+#    rebuild downloads ~1 GB from ICGC and is slow.
+# If the data changed, the files are committed to main and the site is
+# rebuilt and deployed. Commits pushed by this workflow don't trigger other
+# workflows, so it calls deploy.yml itself.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Full rebuild (npm run data): terrain, land cover, hexes, sea… Slow.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # commit the refreshed data
+  pages: write # deploy (deploy.yml)
+  id-token: write # deploy (deploy.yml)
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.full && 180 || 20 }}
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Refresh fast-changing data (Idescat, ACA)
+        if: ${{ !inputs.full }}
+        run: npm run data:refresh
+
+      - name: Full data rebuild
+        if: ${{ inputs.full }}
+        run: npm run data
+
+      # Don't commit data the site can't build with.
+      - name: Check the site still builds
+        run: npm run build
+
+      - name: Commit changed data
+        id: commit
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "No data changes."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --stat
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            kind=${{ inputs.full && '"full rebuild"' || '"Idescat + ACA"' }}
+            git commit -m "Refresh data ($kind, $(date -u +%F))" -m "Automated by .github/workflows/refresh-data.yml"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.refresh.outputs.sha }}
