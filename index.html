@@ -9,55 +9,62 @@
   <body>
     <canvas id="scene"></canvas>
     <div id="panel">
-      <h1>Catalunya Viva</h1>
+      <div class="head">
+        <h1>Catalunya Viva</h1>
+        <div class="lang" role="group" aria-label="Idioma / Language">
+          <button type="button" data-lang="ca" lang="ca">CA</button>
+          <button type="button" data-lang="en" lang="en">EN</button>
+        </div>
+      </div>
       <label>
-        <span>Exageració vertical <em>/ Vertical exaggeration</em>: <b id="exag-value"></b></span>
+        <span><span data-i18n="exag"></span>: <b id="exag-value"></b></span>
         <input id="exag" type="range" min="1" max="10" step="0.5" value="3" />
       </label>
       <label>
-        <span>Resolució <em>/ Resolution</em></span>
+        <span data-i18n="resolution"></span>
         <select id="res">
-          <option value="8">Alta / High (H3 r8)</option>
-          <option value="7">Baixa / Low (H3 r7)</option>
+          <option value="8" data-i18n="resHigh"></option>
+          <option value="7" data-i18n="resLow"></option>
         </select>
       </label>
       <label>
-        <span>Color dels hexàgons <em>/ Colour hexes by</em></span>
+        <span data-i18n="colourBy"></span>
         <select id="overlay"></select>
       </label>
       <label>
-        <span>Cerca un municipi <em>/ Find a municipality</em></span>
-        <input id="search" type="search" list="muni-list" placeholder="p. ex. Puigdàlber" autocomplete="off" disabled />
+        <span data-i18n="search"></span>
+        <input id="search" type="search" list="muni-list" data-i18n-placeholder="searchPlaceholder" autocomplete="off" disabled />
         <datalist id="muni-list"></datalist>
       </label>
       <label class="check">
         <input id="deco" type="checkbox" checked />
-        <span>Decoracions <em>/ Decorations</em></span>
+        <span data-i18n="decorations"></span>
       </label>
       <details id="layers-box" open>
-        <summary>Capes <em>/ Layers</em></summary>
+        <summary data-i18n="layers"></summary>
         <div id="layers"></div>
       </details>
       <details id="legend-box" open>
-        <summary id="legend-title">Coberta del sòl <em>/ Land cover</em></summary>
+        <summary id="legend-title"></summary>
         <ul id="legend"></ul>
         <p id="legend-note" hidden></p>
       </details>
-      <button id="tour-start" type="button">▶ Tour <em>/ mode TV</em></button>
+      <button id="tour-start" type="button" data-i18n="tour"></button>
       <p id="hover">&nbsp;</p>
-      <p id="status">Carregant… <em>/ Loading…</em></p>
+      <p id="status" data-i18n="loading"></p>
     </div>
     <aside id="muni" hidden>
-      <button id="muni-close" type="button" aria-label="Tanca / Close">×</button>
+      <button id="muni-close" type="button" data-i18n-aria="close">×</button>
       <div id="muni-body"></div>
     </aside>
     <section id="tour" hidden>
       <div id="tour-caption" aria-live="polite"></div>
       <div id="tour-controls">
-        <button id="tour-prev" type="button" aria-label="Anterior / Previous">◀</button>
-        <button id="tour-pause" type="button" aria-label="Pausa / Pause">❚❚</button>
-        <button id="tour-next" type="button" aria-label="Següent / Next">▶</button>
-        <button id="tour-exit" type="button" aria-label="Surt / Exit">✕ Surt <em>/ Exit</em></button>
+        <button id="tour-prev" type="button" data-i18n-aria="prev">◀</button>
+        <button id="tour-pause" type="button" data-i18n-aria="pause">❚❚</button>
+        <button id="tour-next" type="button" data-i18n-aria="next">▶</button>
+        <button id="tour-lang" type="button" aria-label="Idioma / Language">CA/EN</button>
+        <button id="tour-exit" type="button">✕ <span data-i18n="exit"></span></button>
       </div>
     </section>
     <footer id="attribution"></footer>

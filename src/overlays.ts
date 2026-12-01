@@ -17,6 +17,7 @@
 import type { HexRow } from './hexmap.ts';
 import type { Municipality, MunicipalitiesFile, IndicatorKey } from './municipalities.ts';
 import { RESERVOIR_BINS, RESERVOIR_NO_DATA, type WaterFile } from './layers.ts';
+import { t, tr, fmt as fmtN, type Bi } from './i18n.ts';
 
 export const SEQUENTIAL = ['#9a3a14', '#c24c1e', '#eb6834', '#f2925f', '#f8bf9a'];
 export const DIVERGING = ['#ef7a77', '#b5463f', '#3f3f3b', '#2f6cb8', '#86b6ef'];
@@ -46,7 +47,7 @@ export interface OverlayData {
   water: WaterFile | null;
 }
 
-const fmt = (v: number, d = 1) => v.toLocaleString('ca', { maximumFractionDigits: d });
+const fmt = (v: number, d = 1) => fmtN(v, d);
 
 /** Quintile breaks (4 inner cut points) of the values. */
 function quintiles(values: number[]): number[] {
@@ -65,11 +66,11 @@ function municipal(opts: {
   ca: string;
   en: string;
   value: (m: Municipality) => number | null;
-  unit: string;
+  unit: string | Bi;
   digits?: number;
   /** Indicators the figure is built from (for the source note). */
   from: IndicatorKey[];
-  computed?: string;
+  computed?: Bi;
   diverging?: { cuts: number[] };
 }): OverlayDef {
   const cache = new WeakMap<OverlayData, number[]>();
@@ -80,6 +81,7 @@ function municipal(opts: {
     return c;
   };
   const colors = opts.diverging ? DIVERGING : SEQUENTIAL;
+  const unitOf = () => (typeof opts.unit === 'string' ? opts.unit : tr(opts.unit));
   return {
     id: opts.id,
     ca: opts.ca,
@@ -90,22 +92,20 @@ function municipal(opts: {
         const i = d.muni.indicators[k];
         return `${i.source || 'Idescat'} · ${i.year} · EMEX ${i.id}`;
       });
-      const how = opts.diverging
-        ? 'Trams fixos al voltant de Catalunya = 100 <em>/ Fixed steps around Catalonia = 100</em>'
-        : 'Quintils dels 947 municipis <em>/ Quintiles of the 947 municipalities</em>';
-      return `${how}<br>${opts.computed ? opts.computed + '<br>' : ''}Font <em>/ Source</em>: ${[...new Set(parts)].join('; ')}`;
+      const how = opts.diverging ? t('fixedSteps') : t('quintiles');
+      return `${how}<br>${opts.computed ? tr(opts.computed) + '<br>' : ''}${t('source')}: ${[...new Set(parts)].join('; ')}`;
     },
     bins: (d) => {
       const c = cutsOf(d);
       const dg = opts.digits ?? 1;
       const lab = [`< ${fmt(c[0], dg)}`, ...c.slice(1).map((v, i) => `${fmt(c[i], dg)} – ${fmt(v, dg)}`), `≥ ${fmt(c[c.length - 1], dg)}`];
-      return colors.map((color, i) => ({ color, label: `${lab[i]}${opts.unit}` }));
+      return colors.map((color, i) => ({ color, label: `${lab[i]}${unitOf()}` }));
     },
     hex: (row, d, bins) => {
       const m = d.byCode.get(row[5]);
       const v = m ? opts.value(m) : null;
-      if (!m || v === null || !Number.isFinite(v)) return { color: NO_DATA, text: m ? `${m.name}: sense dades / no data` : null };
-      return { color: bins[binIndex(v, cutsOf(d))].color, text: `${m.name}: ${fmt(v, opts.digits ?? 1)}${opts.unit}` };
+      if (!m || v === null || !Number.isFinite(v)) return { color: NO_DATA, text: m ? `${m.name}: ${t('noData')}` : null };
+      return { color: bins[binIndex(v, cutsOf(d))].color, text: `${m.name}: ${fmt(v, opts.digits ?? 1)}${unitOf()}` };
     },
   };
 }
@@ -118,18 +118,18 @@ const share = (part: (m: Municipality) => number | null) => (m: Municipality) =>
 export const OVERLAYS: OverlayDef[] = [
   municipal({
     id: 'density', ca: 'Densitat de població', en: 'Population density',
-    value: (m) => m.density, unit: ' hab./km²', digits: 1, from: ['density'],
+    value: (m) => m.density, unit: { ca: ' hab./km²', en: ' inh./km²' }, digits: 1, from: ['density'],
   }),
   municipal({
     id: 'age65', ca: 'Població de 65 anys i més (%)', en: 'Population aged 65+ (%)',
     value: share((m) => (m.age65_84 === null || m.age85plus === null ? null : m.age65_84 + m.age85plus)),
     unit: ' %', from: ['age65_84', 'age85plus', 'pop'],
-    computed: '% calculat sobre la població (f171) <em>/ % computed against population (f171)</em>',
+    computed: { ca: '% calculat sobre la població (f171)', en: '% computed against population (f171)' },
   }),
   municipal({
     id: 'abroad', ca: "Nascuts a l'estranger (%)", en: 'Born abroad (%)',
     value: share((m) => m.bornAbroad), unit: ' %', from: ['bornAbroad', 'pop'],
-    computed: '% calculat sobre la població (f171) <em>/ % computed against population (f171)</em>',
+    computed: { ca: '% calculat sobre la població (f171)', en: '% computed against population (f171)' },
   }),
   municipal({
     id: 'socio', ca: 'Índex socioeconòmic territorial', en: 'Socioeconomic index',
@@ -139,18 +139,16 @@ export const OVERLAYS: OverlayDef[] = [
   {
     id: 'reservoirs', ca: 'Embassaments (% ple)', en: 'Reservoirs (% full)',
     needs: 'water',
-    note: () =>
-      "Hexàgons d'embassament segons la hidrografia de l'ICGC; lectura diària de l'ACA (9 embassaments de les conques internes). " +
-      '<em>/ Reservoir hexes from ICGC hydrography; daily ACA reading (9 internal-basin reservoirs).</em>',
+    note: () => t('reservoirNote'),
     bins: () => [
       ...RESERVOIR_BINS.map((b) => ({ color: b.color, label: b.label })),
-      { color: RESERVOIR_NO_DATA, label: 'sense lectura / no reading' },
+      { color: RESERVOIR_NO_DATA, label: t('noReadingShort') },
     ],
     hex: (row, d) => {
       const w = row[8] === null ? null : d.water?.standing[row[8]];
       if (!w || w.kind !== 'reservoir') return { color: BACKDROP, text: null };
       const pct = w.aca?.percentFull ?? null;
-      if (pct === null) return { color: RESERVOIR_NO_DATA, text: `${w.name}: sense lectura / no reading` };
+      if (pct === null) return { color: RESERVOIR_NO_DATA, text: `${w.name}: ${t('noReadingShort')}` };
       const bin = RESERVOIR_BINS.find((b) => pct < b.max) ?? RESERVOIR_BINS[RESERVOIR_BINS.length - 1];
       return { color: bin.color, text: `${w.name}: ${fmt(pct)} % (ACA, ${w.aca!.date})` };
     },

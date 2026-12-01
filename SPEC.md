@@ -65,14 +65,14 @@ The data rules in `CLAUDE.md` apply to everything below.
 - [x] **3. Grey hex map.** Build the hex view with ONLY elevation, all hexes
   grey. Check that the Pyrenees are high and the Delta de l'Ebre is flat
   before going on.
-- [ ] **4. Features, one at a time:**
+- [x] **4. Features, one at a time:**
   - [x] land-cover colours
   - [x] decorations and animated sea
   - [x] layers (heritage sites left out, see step 7 above)
   - [x] municipality panel
   - [x] overlay modes (heritage density left out)
   - [x] tour mode
-  - [ ] Catalan/English UI
+  - [x] Catalan/English UI
 - [ ] **5. Deploy.** Netlify/Vercel config and the weekly GitHub Action.
 
 After each step: run the app, fix errors, commit with a clear message, and

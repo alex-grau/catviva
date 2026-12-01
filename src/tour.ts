@@ -8,6 +8,7 @@ import type { HexMap } from './hexmap.ts';
 import type { MunicipalitiesFile, Municipality } from './municipalities.ts';
 import type { WaterFile } from './layers.ts';
 import type { Legend } from './terrain.ts';
+import { tr, t, fmt, type Bi } from './i18n.ts';
 
 export interface PeaksFile {
   elevationSource: string;
@@ -16,7 +17,7 @@ export interface PeaksFile {
 interface Line {
   ca: string;
   en: string;
-  src: string;
+  src: string | Bi;
 }
 export interface Stop {
   id: string;
@@ -31,7 +32,9 @@ export interface Stop {
   muni?: string;
 }
 
-const n = (v: number, d = 0) => v.toLocaleString('ca', { maximumFractionDigits: d });
+// Each caption is built in both languages, numbers formatted for each.
+const n = (v: number, d = 0) => fmt(v, d, 'ca');
+const ne = (v: number, d = 0) => fmt(v, d, 'en');
 const ESC = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Build the stops from the data. Throws if a source no longer has what a
@@ -56,7 +59,7 @@ export function buildStops(d: {
     if (!f) throw new Error(`tour: no boundary for ${m.name}`);
     return f;
   };
-  const demSrc = 'ICGC, MDE 5 m (2021-2023), llegit a 20 m / read at 20 m';
+  const demSrc: Bi = { ca: 'ICGC, MDE 5 m (2021-2023), llegit a 20 m', en: 'ICGC, DEM 5 m (2021-2023), read at 20 m' };
   const stops: Stop[] = [];
 
   // 1. Overview.
@@ -65,8 +68,8 @@ export function buildStops(d: {
     id: 'catalunya', lat: 41.7, lon: 1.75, dist: 0, az: 0, polar: 56.8,
     title: { ca: 'Catalunya', en: 'Catalonia' },
     lines: [
-      { ca: `${n(d.muni.municipalities.length)} municipis`, en: `${n(d.muni.municipalities.length)} municipalities`, src: 'ICGC, Divisions administratives' },
-      { ca: `${n(total)} habitants (suma dels municipis)`, en: `${n(total)} inhabitants (sum of municipalities)`, src: src('pop') },
+      { ca: `${n(d.muni.municipalities.length)} municipis`, en: `${ne(d.muni.municipalities.length)} municipalities`, src: 'ICGC, Divisions administratives' },
+      { ca: `${n(total)} habitants (suma dels municipis)`, en: `${ne(total)} inhabitants (sum of municipalities)`, src: src('pop') },
     ],
   });
 
@@ -77,7 +80,7 @@ export function buildStops(d: {
     id: 'summit', lat: top.lat, lon: top.lon, dist: 26, az: 15, polar: 46,
     title: { ca: top.name, en: top.name },
     lines: [
-      { ca: `${n(top.elevDem)} m segons el MDE: el cim més alt del mapa`, en: `${n(top.elevDem)} m per the DEM: the highest summit on the map`, src: `ICGC, Noms geogràfics; ${demSrc}` },
+      { ca: `${n(top.elevDem)} m segons el MDE: el cim més alt del mapa`, en: `${ne(top.elevDem)} m per the DEM: the highest summit on the map`, src: { ca: `ICGC, Noms geogràfics; ${demSrc.ca}`, en: `ICGC, Noms geogràfics; ${demSrc.en}` } },
     ],
   });
 
@@ -91,7 +94,7 @@ export function buildStops(d: {
       id: 'sau', lat, lon, dist: 16, az: 330, polar: 58,
       title: { ca: 'Pantà de Sau', en: 'Sau reservoir' },
       lines: [
-        { ca: `${n(sau.aca.percentFull, 1)} % ple · ${n(sau.aca.volumeHm3 ?? 0, 2)} hm³`, en: `${n(sau.aca.percentFull, 1)} % full · ${n(sau.aca.volumeHm3 ?? 0, 2)} hm³`, src: `ACA, lectura del ${sau.aca.date} / reading of ${sau.aca.date}` },
+        { ca: `${n(sau.aca.percentFull, 1)} % ple · ${n(sau.aca.volumeHm3 ?? 0, 2)} hm³`, en: `${ne(sau.aca.percentFull, 1)} % full · ${ne(sau.aca.volumeHm3 ?? 0, 2)} hm³`, src: { ca: `ACA, lectura del ${sau.aca.date}`, en: `ACA, reading of ${sau.aca.date}` } },
       ],
     });
   }
@@ -102,7 +105,7 @@ export function buildStops(d: {
     stops.push({
       id: 'montserrat', lat: jeroni.lat, lon: jeroni.lon, dist: 18, az: 160, polar: 64,
       title: { ca: 'Montserrat — Sant Jeroni', en: 'Montserrat — Sant Jeroni' },
-      lines: [{ ca: `${n(jeroni.elevDem)} m segons el MDE`, en: `${n(jeroni.elevDem)} m per the DEM`, src: `ICGC, Noms geogràfics; ${demSrc}` }],
+      lines: [{ ca: `${n(jeroni.elevDem)} m segons el MDE`, en: `${ne(jeroni.elevDem)} m per the DEM`, src: { ca: `ICGC, Noms geogràfics; ${demSrc.ca}`, en: `ICGC, Noms geogràfics; ${demSrc.en}` } }],
     });
   }
 
@@ -112,8 +115,8 @@ export function buildStops(d: {
     id: 'barcelona', ...at(bcn), dist: 24, az: 45, polar: 60, muni: bcn.code,
     title: { ca: 'Barcelona', en: 'Barcelona' },
     lines: [
-      { ca: `${n(bcn.pop!)} habitants`, en: `${n(bcn.pop!)} inhabitants`, src: src('pop') },
-      { ca: `${n(bcn.density!, 1)} hab./km²`, en: `${n(bcn.density!, 1)} inh./km²`, src: src('density') },
+      { ca: `${n(bcn.pop!)} habitants`, en: `${ne(bcn.pop!)} inhabitants`, src: src('pop') },
+      { ca: `${n(bcn.density!, 1)} hab./km²`, en: `${ne(bcn.density!, 1)} inh./km²`, src: src('density') },
     ],
   });
 
@@ -126,8 +129,8 @@ export function buildStops(d: {
       id: 'delta', ...at(delta[0]), dist: 30, az: 60, polar: 55,
       title: { ca: "Delta de l'Ebre", en: 'Ebro Delta' },
       lines: [
-        { ca: `Altitud mitjana de ${n(deltaHex.length)} hexàgons de Deltebre i Sant Jaume d'Enveja: ${n(mean, 1)} m`, en: `Mean elevation of ${n(deltaHex.length)} hexes in Deltebre and Sant Jaume d'Enveja: ${n(mean, 1)} m`, src: demSrc },
-        { ca: `Nucli de Deltebre: ${n(delta[0].alt!)} m`, en: `Deltebre town centre: ${n(delta[0].alt!)} m`, src: src('alt') },
+        { ca: `Altitud mitjana de ${n(deltaHex.length)} hexàgons de Deltebre i Sant Jaume d'Enveja: ${n(mean, 1)} m`, en: `Mean elevation of ${ne(deltaHex.length)} hexes in Deltebre and Sant Jaume d'Enveja: ${ne(mean, 1)} m`, src: demSrc },
+        { ca: `Nucli de Deltebre: ${n(delta[0].alt!)} m`, en: `Deltebre town centre: ${ne(delta[0].alt!)} m`, src: src('alt') },
       ],
     });
   }
@@ -140,12 +143,12 @@ export function buildStops(d: {
     id: 'lleida', ...at(lleida), dist: 34, az: 30, polar: 60, muni: lleida.code,
     title: { ca: 'Lleida', en: 'Lleida' },
     lines: [
-      { ca: `${n(lleida.pop!)} habitants`, en: `${n(lleida.pop!)} inhabitants`, src: src('pop') },
+      { ca: `${n(lleida.pop!)} habitants`, en: `${ne(lleida.pop!)} inhabitants`, src: src('pop') },
       ...(segria.length
         ? [{
             ca: `${n((100 * arable) / segria.length)} % dels hexàgons del ${d.muni.comarques[lleida.comarca]} són conreus herbacis o horta`,
-            en: `${n((100 * arable) / segria.length)} % of the hexes in ${d.muni.comarques[lleida.comarca]} are arable land or market gardens`,
-            src: 'ICGC/CREAF, Mapa de Cobertes del Sòl 2024 (coberta dominant / dominant cover)',
+            en: `${ne((100 * arable) / segria.length)} % of the hexes in ${d.muni.comarques[lleida.comarca]} are arable land or market gardens`,
+            src: { ca: 'ICGC/CREAF, Mapa de Cobertes del Sòl 2024 (coberta dominant)', en: 'ICGC/CREAF, Mapa de Cobertes del Sòl 2024 (dominant cover)' },
           }]
         : []),
     ],
@@ -156,21 +159,21 @@ export function buildStops(d: {
   stops.push({
     id: 'smallest', ...at(smallest), dist: 9, az: 210, polar: 55, muni: smallest.code,
     title: { ca: smallest.name, en: smallest.name },
-    lines: [{ ca: `El municipi més petit: ${n(smallest.area!, 2)} km²`, en: `The smallest municipality: ${n(smallest.area!, 2)} km²`, src: src('area') }],
+    lines: [{ ca: `El municipi més petit: ${n(smallest.area!, 2)} km²`, en: `The smallest municipality: ${ne(smallest.area!, 2)} km²`, src: src('area') }],
   });
   const fewest = [...d.muni.municipalities].filter((m) => m.pop !== null).sort((a, b) => a.pop! - b.pop!)[0];
   stops.push({
     id: 'fewest', ...at(fewest), dist: 14, az: 250, polar: 58, muni: fewest.code,
     title: { ca: fewest.name, en: fewest.name },
-    lines: [{ ca: `El municipi amb menys habitants: ${n(fewest.pop!)}`, en: `The municipality with the fewest inhabitants: ${n(fewest.pop!)}`, src: src('pop') }],
+    lines: [{ ca: `El municipi amb menys habitants: ${n(fewest.pop!)}`, en: `The municipality with the fewest inhabitants: ${ne(fewest.pop!)}`, src: src('pop') }],
   });
   return stops;
 }
 
 export function captionHtml(s: Stop, i: number, total: number): string {
   return `<div class="t-step">${i + 1} / ${total}</div>
-    <h2>${ESC(s.title.ca)}${s.title.en !== s.title.ca ? ` <em>/ ${ESC(s.title.en)}</em>` : ''}</h2>
-    ${s.lines.map((l) => `<p>${ESC(l.ca)}<br><em>${ESC(l.en)}</em><span class="t-src">Font / Source: ${ESC(l.src)}</span></p>`).join('')}`;
+    <h2>${ESC(tr(s.title))}</h2>
+    ${s.lines.map((l) => `<p>${ESC(tr(l))}<span class="t-src">${t('source')}: ${ESC(typeof l.src === 'string' ? l.src : tr(l.src))}</span></p>`).join('')}`;
 }
 
 /** Camera choreography: fly to a stop, then orbit slowly until the next. */

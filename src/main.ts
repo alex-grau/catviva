@@ -11,6 +11,7 @@ import {
 import { MunicipalityIndex, municipalityPanel, type MunicipalitiesFile, type Municipality } from './municipalities.ts';
 import { OVERLAYS, type OverlayDef, type OverlayData, type Bin } from './overlays.ts';
 import { buildStops, captionHtml, TourCamera, type PeaksFile, type Stop } from './tour.ts';
+import { t, tr, fmt, lang, setLang, onLangChange, applyStatic, type Key, type Lang } from './i18n.ts';
 
 interface Source {
   name: string;
@@ -103,11 +104,9 @@ function renderLegend(): void {
 
 /** Legend for the land-cover colours (overlay = null) or for an overlay. */
 function showLegend(o: OverlayDef | null, bins: Bin[], note = ''): void {
-  const items = o ? bins.map((b) => ({ color: b.color, ca: b.label, en: '' })) : Object.values(TERRAIN_STYLE);
-  legendTitle.innerHTML = o ? `${o.ca} <em>/ ${o.en}</em>` : 'Coberta del sòl <em>/ Land cover</em>';
-  legendEl.innerHTML = items
-    .map((s) => `<li><i style="background:${s.color}"></i><span>${s.ca}${s.en ? ` <em>/ ${s.en}</em>` : ''}</span></li>`)
-    .join('');
+  const items = o ? bins.map((b) => ({ color: b.color, label: b.label })) : Object.values(TERRAIN_STYLE).map((s) => ({ color: s.color, label: tr(s) }));
+  legendTitle.textContent = o ? tr(o) : t('landCover');
+  legendEl.innerHTML = items.map((s) => `<li><i style="background:${s.color}"></i><span>${s.label}</span></li>`).join('');
   legendNote.innerHTML = note;
   legendNote.hidden = !note;
 }
@@ -174,23 +173,29 @@ function renderAttribution(files: string[]): void {
       const k = `${s.publisher} (${s.licence})`;
       groups.set(k, [...(groups.get(k) ?? []), s.name]);
     }
-    attributionEl.innerHTML = 'Fonts / Sources: ' + [...groups].map(([k, names]) => `${k}: ${[...new Set(names)].join(', ')}`).join(' · ');
+    attributionEl.innerHTML = `${t('sources')}: ` + [...groups].map(([k, names]) => `${k}: ${[...new Set(names)].join(', ')}`).join(' · ');
   } else {
-    attributionEl.innerHTML =
-      'Fonts / Sources: ' +
-      list
-        .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a> (${s.publisher}, ${s.licence})`)
-        .join(' · ');
+    const full = list
+      .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a> (${s.publisher}, ${s.licence})`)
+      .join(' · ');
+    if (window.innerWidth < 600) {
+      // Phones: one line naming every publisher; tap for the full list.
+      const pubs = [...new Set(list.map((s) => s.publisher.match(/\(([^)]+)\)$/)?.[1] ?? s.publisher))];
+      const open = attributionEl.querySelector('details')?.open ? ' open' : '';
+      attributionEl.innerHTML = `<details${open}><summary>${t('sources')}: ${pubs.join(' · ')}</summary>${full}</details>`;
+    } else {
+      attributionEl.innerHTML = `${t('sources')}: ${full}`;
+    }
   }
   // Keep floating UI (tour captions) clear of the footer, whatever its height.
   document.documentElement.style.setProperty('--footer-h', `${attributionEl.offsetHeight}px`);
 }
-window.addEventListener('resize', () =>
-  document.documentElement.style.setProperty('--footer-h', `${attributionEl.offsetHeight}px`),
-);
+window.addEventListener('resize', () => renderAttributionNow());
+attributionEl.addEventListener('toggle', () =>
+  document.documentElement.style.setProperty('--footer-h', `${attributionEl.offsetHeight}px`), true);
 
 async function loadRes(res: number): Promise<void> {
-  statusEl.innerHTML = 'Carregant… <em>/ Loading…</em>';
+  statusEl.textContent = t('loading');
   const file = `hexes-r${res}.json`;
   const seaFile = `sea-r${res}.json`;
   const [data, seaData] = await Promise.all([fetchJson<HexFile>(`data/${file}`), fetchJson<SeaFile>(`data/${seaFile}`)]);
@@ -219,7 +224,13 @@ async function loadRes(res: number): Promise<void> {
   await refreshLayers();
   if (selected) outlineSelection(selected.code); // rebuild on the new hexes
   if (overlay) await applyOverlay(); // repaint the new hexes
-  statusEl.innerHTML = `${data.cells.length.toLocaleString('ca')} hexàgons <em>/ hexagons</em>`;
+  hexCount = data.cells.length;
+  renderStatus();
+}
+
+let hexCount = 0;
+function renderStatus(): void {
+  statusEl.textContent = hexCount ? t('hexCount', { n: fmt(hexCount, 0) }) : t('loading');
 }
 
 // --- Layers --------------------------------------------------------------
@@ -227,8 +238,7 @@ type Built = { object: THREE.Object3D; setExaggeration(e: number): void; dispose
 interface Layer {
   id: string;
   file: string;
-  ca: string;
-  en: string;
+  label: Key;
   swatch: string; // CSS for the legend swatch
   on: boolean;
   build(data: unknown, map: HexMap): Built;
@@ -240,22 +250,22 @@ let reservoirs: Reservoirs | null = null;
 
 const LAYERS: Layer[] = [
   {
-    id: 'comarques', file: 'boundaries-comarques.json', ca: 'Límits de comarca', en: 'County borders',
+    id: 'comarques', file: 'boundaries-comarques.json', label: 'lyrComarques',
     swatch: 'height:3px;background:#f5f1e6', on: true, built: null,
     build: (d, m) => new DrapedLines(boundaryLines(d as BoundaryFile), m, { color: '#f5f1e6', width: 2, opacity: 0.9 }),
   },
   {
-    id: 'municipis', file: 'boundaries-municipis.json', ca: 'Límits municipals', en: 'Municipal borders',
+    id: 'municipis', file: 'boundaries-municipis.json', label: 'lyrMunicipis',
     swatch: 'height:1px;background:#f5f1e6', on: false, built: null,
     build: (d, m) => new DrapedLines(boundaryLines(d as BoundaryFile), m, { color: '#f5f1e6', width: 1, opacity: 0.7, lift: 0.02 }),
   },
   {
-    id: 'rivers', file: 'rivers.json', ca: 'Rius (≥ 20 km)', en: 'Rivers (≥ 20 km)',
+    id: 'rivers', file: 'rivers.json', label: 'lyrRivers',
     swatch: 'height:3px;background:#3d8fd6', on: true, built: null,
     build: (d, m) => new DrapedLines((d as RiversFile).rivers.map((r) => r.line), m, { color: '#3d8fd6', width: 2, lift: 0.04, clip: true }),
   },
   {
-    id: 'reservoirs', file: 'water.json', ca: 'Embassaments (% ple)', en: 'Reservoirs (% full)',
+    id: 'reservoirs', file: 'water.json', label: 'lyrReservoirs',
     swatch: `width:10px;height:10px;border-radius:50%;background:${RESERVOIR_BINS[3].color}`, on: true, built: null,
     build: (d, m) => {
       const r = new Reservoirs(d as WaterFile, m);
@@ -270,9 +280,9 @@ function renderLayerControls(): void {
   layersEl.innerHTML =
     LAYERS.map(
       (l) => `<label class="check"><input type="checkbox" data-layer="${l.id}" ${l.on ? 'checked' : ''} />` +
-        `<i class="sw" style="${l.swatch}"></i><span>${l.ca} <em>/ ${l.en}</em></span></label>` +
+        `<i class="sw" style="${l.swatch}"></i><span>${t(l.label)}</span></label>` +
         (l.id === 'reservoirs'
-          ? `<div class="bins">${bins}<span><i style="background:${RESERVOIR_NO_DATA}"></i>sense dades <em>/ no data</em></span></div>`
+          ? `<div class="bins">${bins}<span><i style="background:${RESERVOIR_NO_DATA}"></i>${t('noData')}</span></div>`
           : ''),
     ).join('');
   layersEl.querySelectorAll<HTMLInputElement>('input[data-layer]').forEach((input) =>
@@ -446,9 +456,14 @@ exagInput.addEventListener('input', () => {
   for (const l of LAYERS) l.built?.setExaggeration(Number(exagInput.value));
   selectionLine?.setExaggeration(Number(exagInput.value));
 });
-overlaySelect.innerHTML =
-  '<option value="terrain">Coberta del sòl / Land cover</option>' +
-  OVERLAYS.map((o) => `<option value="${o.id}">${o.ca} / ${o.en}</option>`).join('');
+function renderOverlayOptions(): void {
+  const v = overlaySelect.value || 'terrain';
+  overlaySelect.innerHTML =
+    `<option value="terrain">${t('landCover')}</option>` +
+    OVERLAYS.map((o) => `<option value="${o.id}">${tr(o)}</option>`).join('');
+  overlaySelect.value = v;
+}
+renderOverlayOptions();
 overlaySelect.addEventListener('change', () => {
   applyOverlay().catch(showError);
 });
@@ -482,11 +497,9 @@ function updateHover(): void {
     const r = reservoirs.items[ri];
     const a = r.aca;
     hoverEl.innerHTML = a && a.percentFull !== null
-      ? `<b>${r.name}</b><br>${a.percentFull.toLocaleString('ca')} % ple <em>/ full</em> · ` +
-        `${a.volumeHm3?.toLocaleString('ca') ?? '–'} hm³ · ${a.date}<br><em>Font / Source: ACA</em>`
-      : `<b>${r.name}</b><br>Sense lectura oberta <em>/ No open reading</em><br>` +
-        `<em>Les dades de l'ACA cobreixen 9 embassaments de les conques internes; la CHE (conca de l'Ebre) no publica dades obertes. ` +
-        `/ ACA's data covers 9 internal-basin reservoirs; CHE (Ebre basin) has no open feed.</em>`;
+      ? `<b>${r.name}</b><br>${fmt(a.percentFull)} % ${t('full')} · ` +
+        `${a.volumeHm3 !== null ? fmt(a.volumeHm3, 2) : '–'} hm³ · ${a.date}<br><em>${t('source')}: ACA</em>`
+      : `<b>${r.name}</b><br>${t('noReading')}<br><em>${t('noReadingWhy')}</em>`;
     return;
   }
   raycaster.setFromCamera(pointer, camera);
@@ -500,17 +513,20 @@ function updateHover(): void {
   const mcode = muniIndex?.find(hlon, hlat);
   const mname = mcode ? muniByCode.get(mcode)?.name : undefined;
   const lc = cls === null ? null : legend[cls];
-  const cover = lc
-    ? `${lc.name} <em>(MCSC ${lc.code})</em>`
-    : 'Sense dades <em>/ No data</em>';
+  // MCSC class names are official (Catalan); in English, lead with our group name.
+  const cover = !lc
+    ? t('noData')
+    : lang() === 'ca'
+      ? `${lc.name} <em>(MCSC ${lc.code})</em>`
+      : `${TERRAIN_STYLE[lc.terrain].en} <em>(MCSC ${lc.code}: ${lc.name})</em>`;
   // In an overlay, say what colours this hex (its centre's municipality, or
   // its reservoir), which can differ from the municipality under the pointer.
   const ov = overlay ? overlay.def.hex(hexMap.rows[hit.instanceId], overlay.data, overlay.bins).text : null;
   hoverEl.innerHTML =
     (mname ? `<b>${mname}</b><br>` : '') +
-    (overlay && ov ? `${overlay.def.ca} <em>/ ${overlay.def.en}</em> — ${ov}<br>` : '') +
-    `Altitud <em>/ Elevation</em>: ${mean} m (${min}–${max} m)<br>` +
-    `Coberta dominant <em>/ Main land cover</em>: ${cover}`;
+    (overlay && ov ? `${tr(overlay.def)} — ${ov}<br>` : '') +
+    `${t('elevation')}: ${fmt(mean, 0)} m (${fmt(min, 0)}–${fmt(max, 0)} m)<br>` +
+    `${t('mainCover')}: ${cover}`;
 }
 
 function showError(err: unknown): void {
@@ -599,7 +615,7 @@ function setTourPaused(p: boolean): void {
   if (!tour) return;
   tour.paused = p;
   tourPause.textContent = p ? '▶' : '❚❚';
-  tourPause.setAttribute('aria-label', p ? 'Continua / Resume' : 'Pausa / Pause');
+  tourPause.setAttribute('aria-label', t(p ? 'resume' : 'pause'));
   controls.enabled = p; // explore freely while paused
   if (!p) goToStop(tour.i); // resume: fly back to the current stop
 }
@@ -635,6 +651,41 @@ window.addEventListener('keydown', (e) => {
 canvas.addEventListener('pointerdown', () => {
   if (tour && !tour.paused) setTourPaused(true);
 });
+
+// --- Language ------------------------------------------------------------
+function renderLangButtons(): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === lang()));
+  });
+  $<HTMLButtonElement>('tour-lang').textContent = lang() === 'ca' ? 'EN' : 'CA';
+}
+document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) =>
+  b.addEventListener('click', () => setLang(b.dataset.lang as Lang)),
+);
+$<HTMLButtonElement>('tour-lang').addEventListener('click', () => setLang(lang() === 'ca' ? 'en' : 'ca'));
+window.addEventListener('keydown', (e) => {
+  if (tour && (e.key === 'l' || e.key === 'L')) setLang(lang() === 'ca' ? 'en' : 'ca');
+});
+
+/** Re-render every piece of text in the new language. */
+onLangChange(() => {
+  applyStatic();
+  renderLangButtons();
+  renderStatus();
+  renderLayerControls();
+  renderOverlayOptions();
+  if (overlay) applyOverlay().catch(showError); // bins carry formatted numbers
+  else showLegend(null, []);
+  if (selected && muniData) muniBody.innerHTML = municipalityPanel(selected, muniData);
+  if (tour) {
+    tourCaption.innerHTML = captionHtml(tour.stops[tour.i], tour.i, tour.stops.length);
+    tourPause.setAttribute('aria-label', t(tour.paused ? 'resume' : 'pause'));
+  }
+  pointerDirty = true; // refresh the hover line
+  renderAttributionNow();
+});
+applyStatic();
+renderLangButtons();
 
 function frame(): void {
   const now = performance.now();

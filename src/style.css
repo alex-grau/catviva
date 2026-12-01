@@ -32,7 +32,7 @@ html, body {
 
 #panel h1 { margin: 0 0 8px; font-size: 18px; }
 #panel label { display: block; margin: 8px 0; }
-#panel label span { display: block; margin-bottom: 4px; }
+#panel label > span { display: block; margin-bottom: 4px; }
 #panel input, #panel select { width: 100%; }
 #panel label.check { display: flex; align-items: center; gap: 8px; }
 #panel label.check input { width: auto; margin: 0; }
@@ -174,3 +174,23 @@ body.touring #panel, body.touring #muni { display: none; }
 @media (max-width: 600px) {
   #tour-caption { left: 12px; right: 12px; max-width: none; bottom: calc(var(--footer-h, 120px) + 12px); font-size: 15px; padding: 12px 14px; }
 }
+
+/* Language switch */
+#panel .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+#panel .head h1 { margin: 0; }
+.lang { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; overflow: hidden; }
+.lang button {
+  border: 0;
+  padding: 3px 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+
+/* Phones: the source list folds into one line naming every publisher. */
+#attribution details summary { cursor: pointer; }
+#attribution details[open] { max-height: 40vh; overflow-y: auto; }

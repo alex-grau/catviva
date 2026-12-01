@@ -4,6 +4,7 @@
 // municipality containing its centre, so small municipalities can have no hex
 // at all (Puigdàlber at r8, 21 at r7). The search box reaches all 947.
 import type { BoundaryFile } from './layers.ts';
+import { t, lang, fmt as fmtN } from './i18n.ts';
 
 type Ring = number[][];
 
@@ -109,27 +110,29 @@ export class MunicipalityIndex {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const fmt = (v: number, digits = 1) => v.toLocaleString('ca', { maximumFractionDigits: digits });
+const fmt = (v: number, digits = 1) => fmtN(v, digits);
 
 /** Panel HTML for one municipality. Every figure carries its source. */
 export function municipalityPanel(m: Municipality, file: MunicipalitiesFile): string {
   const ind = file.indicators;
   const src = (k: IndicatorKey) => {
     const i = ind[k];
-    return `${esc(i.source || 'Idescat')} · ${esc(i.year)} · EMEX ${i.id}`;
+    return `${t('source')}: ${esc(i.source || 'Idescat')} · ${esc(i.year)} · EMEX ${i.id}`;
   };
-  const unit = (k: IndicatorKey) => (ind[k].unit.ca ? ` ${esc(ind[k].unit.ca)}` : '');
+  const l = lang();
+  const unit = (k: IndicatorKey) => (ind[k].unit[l] ? ` ${esc(ind[k].unit[l])}` : '');
   const pop = m.pop;
   // Shares are computed by us against f171, the app's only population figure.
   const share = (v: number | null) =>
     v !== null && pop ? ` <span class="share">${fmt((100 * v) / pop)} %</span>` : '';
   const row = (k: IndicatorKey, withShare = false) => {
     const v = m[k];
-    const value = v === null ? '<span class="nodata">sense dades <em>/ no data</em></span>' : `${fmt(v)}${unit(k)}${withShare ? share(v) : ''}`;
-    return `<div class="row"><div class="label">${esc(ind[k].label.ca)} <em>/ ${esc(ind[k].label.en)}</em></div>` +
+    const value = v === null ? `<span class="nodata">${t('noData')}</span>` : `${fmt(v)}${unit(k)}${withShare ? share(v) : ''}`;
+    return `<div class="row"><div class="label">${esc(ind[k].label[l])}</div>` +
       `<div class="value">${value}</div><div class="src">${src(k)}</div></div>`;
   };
-  const link = file.emexLink.replace('{code}', m.code).replace('{lang}', 'ca');
+  // Idescat's EMEX page exists in Catalan and English.
+  const link = file.emexLink.replace('{code}', m.code).replace('{lang}', l);
   return `
     <h2>${esc(m.name)}</h2>
     <p class="sub">${esc(file.comarques[m.comarca] ?? '')} · INE ${m.code}</p>
@@ -137,16 +140,16 @@ export function municipalityPanel(m: Municipality, file: MunicipalitiesFile): st
     ${row('area')}
     ${row('density')}
     ${row('alt')}
-    <h3>Població <em>/ Population</em></h3>
+    <h3>${t('population')}</h3>
     ${row('age0_14', true)}
     ${row('age65_84', true)}
     ${row('age85plus', true)}
     ${row('bornAbroad', true)}
-    <p class="note">% calculat sobre la població (${ind.pop.id}) <em>/ % computed against population (${ind.pop.id})</em></p>
-    <h3>Economia <em>/ Economy</em></h3>
+    <p class="note">${t('shareNote', { id: ind.pop.id })}</p>
+    <h3>${t('economy')}</h3>
     ${row('socioIdx')}
     ${row('unemployed')}
     ${row('hotelBeds')}
     ${row('agriArea')}
-    <p class="more"><a href="${link}" target="_blank" rel="noopener">Idescat — El municipi en xifres ↗</a></p>`;
+    <p class="more"><a href="${link}" target="_blank" rel="noopener">${t('emexLink')}</a></p>`;
 }
