@@ -22,7 +22,7 @@ hex map. We treat them as the same and say so in each script. EPSG:25831
 | 5b | Reservoirs, Ebre basin | CHE | ❌ not feasible (PDF only) |
 | 6a | Rivers and lakes | ICGC (INSPIRE hydrography) | ✅ |
 | 6b | Peaks | ICGC (INSPIRE geographical names) | ✅ |
-| 7 | Heritage (monuments, BCIN) | — | ❌ **not found, needs a decision** |
+| 7 | Heritage (monuments, BCIN) | — | ⏸ not found; **left out for now** (decided 2026-12-01) |
 
 ---
 
@@ -196,19 +196,16 @@ Searched and **not found** as a Catalonia-wide dataset with coordinates:
 - IDEC catalogue (CSW, titles with "patrimoni"): only municipal catalogues
   (Granollers, Mataró, Sant Cugat…).
 
-Not used, per the data rules. **Options for you to choose from:**
-1. Leave heritage out for now (remove the heritage layer, flag and overlay).
-2. Point me to an official source you know of (e.g. the Departament de Cultura's
-   Inventari del Patrimoni Arquitectònic, if it has a download/API), and I'll verify it.
-3. Use the ICGC toponymy class "Catedral, basílica, santuari, església, ermita"
-   (section 6b) as a *religious buildings* layer, clearly labelled as such and not
-   as "heritage".
+**Decision (2026-12-01): heritage is left out for now.** There is no heritage
+hex flag, heritage layer or heritage-density overlay. If an official
+Catalonia-wide source turns up later, verify it, add it here, and re-enable
+those features.
 
 ## Output files (planned, in `/public/data`)
 
 | File | From |
 |------|------|
-| `hexes-r8.json`, `hexes-r7.json` | 1, 2, 3, 6a, (7) |
+| `hexes-r8.json`, `hexes-r7.json` | 1, 2, 3, 6a |
 | `boundaries-comarques.json`, `boundaries-municipis.json` | 2 (simplified) |
 | `municipalities.json` | 4 |
 | `reservoirs.json` | 5a + 6a |

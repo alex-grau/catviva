@@ -19,8 +19,10 @@ The data rules in `CLAUDE.md` apply to everything below.
    feasible, Ebre basin reservoirs in Catalonia from CHE.
 6. **Rivers and peaks:** ICGC hydrography and toponymy (the highest point in
    Catalonia is Pica d'Estats).
-7. **Heritage:** search Dades Obertes for the cultural heritage inventory
-   (monuments, BCIN) with coordinates.
+7. ~~**Heritage:** search Dades Obertes for the cultural heritage inventory
+   (monuments, BCIN) with coordinates.~~ *Deferred: no official
+   Catalonia-wide source found (see `DATA_PLAN.md` §7). All heritage
+   features below are left out for now.*
 
 ## Hex map (Civilization style)
 - Represent Catalonia as a hexagonal grid using H3 (h3-js), resolution
@@ -48,7 +50,7 @@ The data rules in `CLAUDE.md` apply to everything below.
 - UI in Catalan, with English as a second language. Works on mobile.
 
 ## Process
-- [ ] **1. Data plan.** Investigate the sources and write `DATA_PLAN.md`
+- [x] **1. Data plan.** Investigate the sources and write `DATA_PLAN.md`
   with the exact endpoints/datasets you verified (URL, format, licence,
   coordinate system, update frequency). Then STOP and wait for my OK.
 - [ ] **2. Data scripts.** Build the scripts and show me sample outputs
