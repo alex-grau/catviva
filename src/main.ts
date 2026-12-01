@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HexMap, type HexFile } from './hexmap.ts';
+import { TERRAIN_STYLE, type Legend } from './terrain.ts';
 
 interface Source {
   name: string;
@@ -19,6 +20,7 @@ const resSelect = $<HTMLSelectElement>('res');
 const hoverEl = $<HTMLElement>('hover');
 const statusEl = $<HTMLElement>('status');
 const attributionEl = $<HTMLElement>('attribution');
+const legendEl = $<HTMLElement>('legend');
 
 // --- Scene ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -65,7 +67,16 @@ frameCatalonia();
 
 // --- Data ----------------------------------------------------------------
 let sources: Sources = {};
+let legend: Legend = {};
 let hexMap: HexMap | null = null;
+
+function renderLegend(): void {
+  // Start collapsed on phones so the legend doesn't cover the map.
+  if (window.innerWidth < 600) $<HTMLDetailsElement>('legend-box').open = false;
+  legendEl.innerHTML = Object.values(TERRAIN_STYLE)
+    .map((s) => `<li><i style="background:${s.color}"></i><span>${s.ca} <em>/ ${s.en}</em></span></li>`)
+    .join('');
+}
 
 async function fetchJson<T>(path: string): Promise<T> {
   const r = await fetch(path);
@@ -90,7 +101,7 @@ async function loadRes(res: number): Promise<void> {
     scene.remove(hexMap.mesh);
     hexMap.dispose();
   }
-  hexMap = new HexMap(data, Number(exagInput.value));
+  hexMap = new HexMap(data, legend, Number(exagInput.value));
   scene.add(hexMap.mesh);
   renderAttribution(file);
   statusEl.innerHTML = `${data.cells.length.toLocaleString('ca')} hexàgons <em>/ hexagons</em>`;
@@ -127,8 +138,14 @@ function updateHover(): void {
     hoverEl.innerHTML = '&nbsp;';
     return;
   }
-  const [, mean, min, max] = hexMap.rows[hit.instanceId];
-  hoverEl.innerHTML = `Altitud <em>/ Elevation</em>: ${mean} m (${min}–${max} m)`;
+  const [, mean, min, max, cls] = hexMap.rows[hit.instanceId];
+  const lc = cls === null ? null : legend[cls];
+  const cover = lc
+    ? `${lc.name} <em>(MCSC ${lc.code})</em>`
+    : 'Sense dades <em>/ No data</em>';
+  hoverEl.innerHTML =
+    `Altitud <em>/ Elevation</em>: ${mean} m (${min}–${max} m)<br>` +
+    `Coberta dominant <em>/ Main land cover</em>: ${cover}`;
 }
 
 function showError(err: unknown): void {
@@ -143,9 +160,11 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 
-fetchJson<Sources>('data/sources.json')
-  .then((s) => {
+Promise.all([fetchJson<Sources>('data/sources.json'), fetchJson<Legend>('data/landcover-legend.json')])
+  .then(([s, l]) => {
     sources = s;
+    legend = l;
+    renderLegend();
     return loadRes(Number(resSelect.value));
   })
   .catch(showError);

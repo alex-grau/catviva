@@ -66,7 +66,7 @@ The data rules in `CLAUDE.md` apply to everything below.
   grey. Check that the Pyrenees are high and the Delta de l'Ebre is flat
   before going on.
 - [ ] **4. Features, one at a time:**
-  - [ ] land-cover colours
+  - [x] land-cover colours
   - [ ] decorations and animated sea
   - [ ] layers
   - [ ] municipality panel

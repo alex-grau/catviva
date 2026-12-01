@@ -35,6 +35,12 @@ html, body {
 #panel p { margin: 6px 0 0; color: var(--muted); min-height: 1.4em; }
 em { color: var(--muted); font-style: normal; }
 
+#legend-box { margin-top: 10px; }
+#legend-box summary { cursor: pointer; }
+#legend { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; }
+#legend li { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0; }
+#legend i { flex: none; width: 12px; height: 12px; margin-top: 2px; border-radius: 2px; }
+
 #attribution {
   position: absolute;
   left: 0;

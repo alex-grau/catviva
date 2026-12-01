@@ -1,7 +1,8 @@
 // Hex map geometry: one InstancedMesh of hexagonal prisms, one instance per
-// H3 cell. Step 3 of SPEC.md: elevation only, every hex the same grey.
+// H3 cell. Height = mean elevation, colour = land-cover terrain group.
 import * as THREE from 'three';
 import { cellToLatLng, cellToBoundary, getHexagonEdgeLengthAvg, UNITS } from 'h3-js';
+import { TERRAIN_STYLE, NO_DATA_COLOR, type Legend, type Terrain } from './terrain.ts';
 
 /** Row layout of public/data/hexes-r{res}.json (see scripts/build-hexes.ts). */
 export type HexRow = [
@@ -50,7 +51,7 @@ export class HexMap {
   private readonly rot: Float32Array; // rotation about y per instance
   private readonly radius: number;
 
-  constructor(file: HexFile, exaggeration: number) {
+  constructor(file: HexFile, legend: Legend, exaggeration: number) {
     this.rows = file.cells;
     const n = this.rows.length;
 
@@ -62,9 +63,11 @@ export class HexMap {
     const geom = new THREE.CylinderGeometry(this.radius, this.radius, 1, 6, 1, false);
     geom.translate(0, 0.5, 0);
 
-    const mat = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, flatShading: true, roughness: 0.9 });
+    // White base colour; each instance gets its terrain colour (setColorAt).
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 0.9 });
     this.mesh = new THREE.InstancedMesh(geom, mat, n);
     this.mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    this.applyLandCover(legend);
 
     this.xz = new Float32Array(n * 2);
     this.rot = new Float32Array(n);
@@ -81,6 +84,27 @@ export class HexMap {
     }
     this.setExaggeration(exaggeration);
     this.mesh.computeBoundingSphere();
+  }
+
+  /** Colour every hex by the terrain group of its dominant MCSC class. */
+  private applyLandCover(legend: Legend): void {
+    const colors = new Map<Terrain, THREE.Color>();
+    for (const [t, s] of Object.entries(TERRAIN_STYLE)) colors.set(t as Terrain, new THREE.Color(s.color));
+    const noData = new THREE.Color(NO_DATA_COLOR);
+    for (let i = 0; i < this.rows.length; i++) {
+      const cls = this.rows[i][4];
+      if (cls === null) {
+        this.mesh.setColorAt(i, noData);
+        continue;
+      }
+      const entry = legend[cls];
+      const color = entry && colors.get(entry.terrain);
+      // A class missing from the legend means the data and the app disagree:
+      // fail loudly instead of guessing a colour.
+      if (!color) throw new Error(`Land-cover class ${cls} (hex ${this.rows[i][0]}) is not in landcover-legend.json`);
+      this.mesh.setColorAt(i, color);
+    }
+    this.mesh.instanceColor!.needsUpdate = true;
   }
 
   setExaggeration(exaggeration: number): void {
