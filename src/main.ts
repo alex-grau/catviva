@@ -4,6 +4,10 @@ import { HexMap, project, type HexFile } from './hexmap.ts';
 import { TERRAIN_STYLE, type Legend } from './terrain.ts';
 import { Sea, type SeaFile } from './sea.ts';
 import { Decorations } from './decorations.ts';
+import {
+  DrapedLines, Reservoirs, boundaryLines, RESERVOIR_BINS, RESERVOIR_NO_DATA,
+  type BoundaryFile, type RiversFile, type WaterFile,
+} from './layers.ts';
 
 interface Source {
   name: string;
@@ -24,6 +28,7 @@ const statusEl = $<HTMLElement>('status');
 const attributionEl = $<HTMLElement>('attribution');
 const legendEl = $<HTMLElement>('legend');
 const decoInput = $<HTMLInputElement>('deco');
+const layersEl = $<HTMLElement>('layers');
 
 // --- Scene ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -77,7 +82,10 @@ let decorations: Decorations | null = null;
 
 function renderLegend(): void {
   // Start collapsed on phones so the legend doesn't cover the map.
-  if (window.innerWidth < 600) $<HTMLDetailsElement>('legend-box').open = false;
+  if (window.innerWidth < 600) {
+    $<HTMLDetailsElement>('legend-box').open = false;
+    $<HTMLDetailsElement>('layers-box').open = false;
+  }
   legendEl.innerHTML = Object.values(TERRAIN_STYLE)
     .map((s) => `<li><i style="background:${s.color}"></i><span>${s.ca} <em>/ ${s.en}</em></span></li>`)
     .join('');
@@ -117,6 +125,7 @@ async function loadRes(res: number): Promise<void> {
     scene.remove(decorations.group);
     decorations.dispose();
   }
+  disposeLayers();
   const exag = Number(exagInput.value);
   hexMap = new HexMap(data, legend, exag);
   sea = new Sea(seaData, scene.background as THREE.Color);
@@ -124,8 +133,105 @@ async function loadRes(res: number): Promise<void> {
   decorations.group.visible = decoInput.checked;
   scene.add(hexMap.mesh, sea.mesh, decorations.group);
   if (import.meta.env.DEV) console.info('decorations', decorations.counts);
-  renderAttribution([file, seaFile]);
+  baseFiles = [file, seaFile];
+  for (const l of LAYERS) l.built = null; // heights depend on the hex map
+  await refreshLayers();
   statusEl.innerHTML = `${data.cells.length.toLocaleString('ca')} hexàgons <em>/ hexagons</em>`;
+}
+
+// --- Layers --------------------------------------------------------------
+type Built = { object: THREE.Object3D; setExaggeration(e: number): void; dispose(): void };
+interface Layer {
+  id: string;
+  file: string;
+  ca: string;
+  en: string;
+  swatch: string; // CSS for the legend swatch
+  on: boolean;
+  build(data: unknown, map: HexMap): Built;
+  data?: unknown; // cached file contents
+  built: Built | null;
+}
+let baseFiles: string[] = [];
+let reservoirs: Reservoirs | null = null;
+
+const LAYERS: Layer[] = [
+  {
+    id: 'comarques', file: 'boundaries-comarques.json', ca: 'Límits de comarca', en: 'County borders',
+    swatch: 'height:3px;background:#f5f1e6', on: true, built: null,
+    build: (d, m) => new DrapedLines(boundaryLines(d as BoundaryFile), m, { color: '#f5f1e6', width: 2, opacity: 0.9 }),
+  },
+  {
+    id: 'municipis', file: 'boundaries-municipis.json', ca: 'Límits municipals', en: 'Municipal borders',
+    swatch: 'height:1px;background:#f5f1e6', on: false, built: null,
+    build: (d, m) => new DrapedLines(boundaryLines(d as BoundaryFile), m, { color: '#f5f1e6', width: 1, opacity: 0.7, lift: 0.02 }),
+  },
+  {
+    id: 'rivers', file: 'rivers.json', ca: 'Rius (≥ 20 km)', en: 'Rivers (≥ 20 km)',
+    swatch: 'height:3px;background:#3d8fd6', on: true, built: null,
+    build: (d, m) => new DrapedLines((d as RiversFile).rivers.map((r) => r.line), m, { color: '#3d8fd6', width: 2, lift: 0.04, clip: true }),
+  },
+  {
+    id: 'reservoirs', file: 'water.json', ca: 'Embassaments (% ple)', en: 'Reservoirs (% full)',
+    swatch: `width:10px;height:10px;border-radius:50%;background:${RESERVOIR_BINS[3].color}`, on: true, built: null,
+    build: (d, m) => {
+      const r = new Reservoirs(d as WaterFile, m);
+      reservoirs = r;
+      return r;
+    },
+  },
+];
+
+function renderLayerControls(): void {
+  const bins = RESERVOIR_BINS.map((b) => `<span><i style="background:${b.color}"></i>${b.label}</span>`).join('');
+  layersEl.innerHTML =
+    LAYERS.map(
+      (l) => `<label class="check"><input type="checkbox" data-layer="${l.id}" ${l.on ? 'checked' : ''} />` +
+        `<i class="sw" style="${l.swatch}"></i><span>${l.ca} <em>/ ${l.en}</em></span></label>` +
+        (l.id === 'reservoirs'
+          ? `<div class="bins">${bins}<span><i style="background:${RESERVOIR_NO_DATA}"></i>sense dades <em>/ no data</em></span></div>`
+          : ''),
+    ).join('');
+  layersEl.querySelectorAll<HTMLInputElement>('input[data-layer]').forEach((input) =>
+    input.addEventListener('change', () => {
+      LAYERS.find((l) => l.id === input.dataset.layer)!.on = input.checked;
+      refreshLayers().catch(showError);
+    }),
+  );
+}
+
+/** Load, build and show the layers that are on; hide the others. */
+async function refreshLayers(): Promise<void> {
+  if (!hexMap) return;
+  const map = hexMap;
+  await Promise.all(LAYERS.filter((l) => l.on && l.data === undefined).map(async (l) => {
+    l.data = await fetchJson<unknown>(`data/${l.file}`);
+  }));
+  if (map !== hexMap) return; // the resolution changed while loading
+  for (const l of LAYERS) {
+    if (l.on && !l.built) {
+      l.built = l.build(l.data, map);
+      l.built.setExaggeration(Number(exagInput.value));
+      scene.add(l.built.object);
+    } else if (!l.on && l.built) {
+      scene.remove(l.built.object);
+      l.built.dispose();
+      if (l.id === 'reservoirs') reservoirs = null;
+      l.built = null;
+    }
+  }
+  renderAttribution([...baseFiles, ...LAYERS.filter((l) => l.on).map((l) => l.file)]);
+}
+
+/** Drop every built layer (before the hex map is replaced). */
+function disposeLayers(): void {
+  for (const l of LAYERS) {
+    if (!l.built) continue;
+    scene.remove(l.built.object);
+    l.built.dispose();
+    l.built = null;
+  }
+  reservoirs = null;
 }
 
 // --- UI ------------------------------------------------------------------
@@ -136,6 +242,7 @@ exagInput.addEventListener('input', () => {
   updateExagLabel();
   hexMap?.setExaggeration(Number(exagInput.value));
   decorations?.setExaggeration(Number(exagInput.value));
+  for (const l of LAYERS) l.built?.setExaggeration(Number(exagInput.value));
 });
 decoInput.addEventListener('change', () => {
   if (decorations) decorations.group.visible = decoInput.checked;
@@ -149,7 +256,10 @@ updateExagLabel();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDirty = false;
+let clientX = 0, clientY = 0;
 canvas.addEventListener('pointermove', (e) => {
+  clientX = e.clientX;
+  clientY = e.clientY;
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   pointerDirty = true;
 });
@@ -157,6 +267,19 @@ canvas.addEventListener('pointermove', (e) => {
 function updateHover(): void {
   if (!pointerDirty || !hexMap) return;
   pointerDirty = false;
+  // Reservoir dots are drawn on top, so they win over the hex underneath.
+  const ri = reservoirs ? reservoirs.pick(clientX, clientY, camera, window.innerWidth, window.innerHeight) : -1;
+  if (reservoirs && ri >= 0) {
+    const r = reservoirs.items[ri];
+    const a = r.aca;
+    hoverEl.innerHTML = a && a.percentFull !== null
+      ? `<b>${r.name}</b><br>${a.percentFull.toLocaleString('ca')} % ple <em>/ full</em> · ` +
+        `${a.volumeHm3?.toLocaleString('ca') ?? '–'} hm³ · ${a.date}<br><em>Font / Source: ACA</em>`
+      : `<b>${r.name}</b><br>Sense lectura oberta <em>/ No open reading</em><br>` +
+        `<em>Les dades de l'ACA cobreixen 9 embassaments de les conques internes; la CHE (conca de l'Ebre) no publica dades obertes. ` +
+        `/ ACA's data covers 9 internal-basin reservoirs; CHE (Ebre basin) has no open feed.</em>`;
+    return;
+  }
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObject(hexMap.mesh, false)[0];
   if (hit?.instanceId === undefined) {
@@ -194,6 +317,7 @@ Promise.all([fetchJson<Sources>('data/sources.json'), fetchJson<Legend>('data/la
     sources = s;
     legend = l;
     renderLegend();
+    renderLayerControls();
     return loadRes(Number(resSelect.value));
   })
   .catch(showError);

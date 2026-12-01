@@ -98,6 +98,14 @@ export class HexMap {
     this.mesh.computeBoundingSphere();
   }
 
+  private cellIndex: Map<string, number> | null = null;
+
+  /** Row index of an H3 cell, or -1 if the cell is not part of the map. */
+  indexOf(h3: string): number {
+    if (!this.cellIndex) this.cellIndex = new Map(this.rows.map((r, i) => [r[0], i]));
+    return this.cellIndex.get(h3) ?? -1;
+  }
+
   /** Colour every hex by the terrain group of its dominant MCSC class. */
   private applyLandCover(legend: Legend): void {
     const colors = new Map<Terrain, THREE.Color>();
