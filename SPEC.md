@@ -62,7 +62,7 @@ The data rules in `CLAUDE.md` apply to everything below.
   coordinate system, update frequency). Then STOP and wait for my OK.
 - [x] **2. Data scripts.** Build the scripts and show me sample outputs
   (a few hex records, a few municipalities).
-- [ ] **3. Grey hex map.** Build the hex view with ONLY elevation, all hexes
+- [x] **3. Grey hex map.** Build the hex view with ONLY elevation, all hexes
   grey. Check that the Pyrenees are high and the Delta de l'Ebre is flat
   before going on.
 - [ ] **4. Features, one at a time:**
