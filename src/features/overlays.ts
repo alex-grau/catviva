@@ -14,10 +14,10 @@
 //  - reservoir bins (same as the Layers dots): adjacent CVD ΔE ≥ 17.1.
 // Bins: quintiles of the 947 municipalities for skewed figures; fixed steps
 // around 100 for the socioeconomic index.
-import type { HexRow } from './hexmap.ts';
+import type { HexRow } from '../map/hexmap.ts';
 import type { Municipality, MunicipalitiesFile, IndicatorKey } from './municipalities.ts';
-import { RESERVOIR_BINS, RESERVOIR_NO_DATA, type WaterFile } from './layers.ts';
-import { t, tr, fmt as fmtN, type Bi } from './i18n.ts';
+import { RESERVOIR_BINS, RESERVOIR_NO_DATA, type WaterFile } from '../map/layers.ts';
+import { t, tr, fmt as fmtN, type Bi } from '../i18n.ts';
 
 export const SEQUENTIAL = ['#9a3a14', '#c24c1e', '#eb6834', '#f2925f', '#f8bf9a'];
 export const DIVERGING = ['#ef7a77', '#b5463f', '#3f3f3b', '#2f6cb8', '#86b6ef'];

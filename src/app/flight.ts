@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { exaggeration } from './dom.ts';
 import { app } from './state.ts';
 import { camera, controls } from './scene.ts';
-import { project, heightKm } from '../hexmap.ts';
+import { project, heightKm } from '../map/hexmap.ts';
 
 let flight: { from: THREE.Vector3[]; to: THREE.Vector3[]; t0: number } | null = null;
 

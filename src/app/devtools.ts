@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { app } from './state.ts';
 import { camera, controls, renderer, scene } from './scene.ts';
-import { project } from '../hexmap.ts';
+import { project } from '../map/hexmap.ts';
 
 export function initDevtools(): void {
   const raycaster = new THREE.Raycaster();

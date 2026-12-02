@@ -1,12 +1,12 @@
 // Cross-module application state. Everything that more than one module reads
 // or replaces lives here, in one place; state private to a module stays in it.
-import type { HexMap } from '../hexmap.ts';
-import type { Sea } from '../sea.ts';
-import type { Decorations } from '../decorations.ts';
-import type { Reservoirs } from '../layers.ts';
-import type { Legend } from '../terrain.ts';
-import type { MunicipalityIndex, MunicipalitiesFile, Municipality } from '../municipalities.ts';
-import type { OverlayDef, OverlayData, Bin } from '../overlays.ts';
+import type { HexMap } from '../map/hexmap.ts';
+import type { Sea } from '../map/sea.ts';
+import type { Decorations } from '../map/decorations.ts';
+import type { Reservoirs } from '../map/layers.ts';
+import type { Legend } from '../map/terrain.ts';
+import type { MunicipalityIndex, MunicipalitiesFile, Municipality } from '../features/municipalities.ts';
+import type { OverlayDef, OverlayData, Bin } from '../features/overlays.ts';
 import type { Sources } from './data.ts';
 
 export interface ActiveOverlay {

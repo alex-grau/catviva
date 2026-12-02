@@ -3,8 +3,8 @@
 // (boundaries-municipis.json), never the hexes: a hex belongs to the
 // municipality containing its centre, so small municipalities can have no hex
 // at all (Puigdàlber at r8, 21 at r7). The search box reaches all 947.
-import type { BoundaryFile } from './layers.ts';
-import { t, lang, fmt as fmtN } from './i18n.ts';
+import type { BoundaryFile } from '../map/layers.ts';
+import { t, lang, fmt as fmtN } from '../i18n.ts';
 
 type Ring = number[][];
 

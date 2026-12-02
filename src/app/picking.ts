@@ -5,8 +5,8 @@ import { isCompact } from './dom.ts';
 import { app } from './state.ts';
 import { camera, canvas } from './scene.ts';
 import { select, setHover } from './selection.ts';
-import { unproject } from '../hexmap.ts';
-import { TERRAIN_STYLE } from '../terrain.ts';
+import { unproject } from '../map/hexmap.ts';
+import { TERRAIN_STYLE } from '../map/terrain.ts';
 import { t, tr, fmt, lang } from '../i18n.ts';
 
 const raycaster = new THREE.Raycaster();

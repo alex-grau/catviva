@@ -5,12 +5,12 @@ import { app } from './state.ts';
 import { scene } from './scene.ts';
 import { fetchJson } from './data.ts';
 import { showError, showLoading, setHexCount } from './status.ts';
-import { disposeLayers, refreshLayers, setLayersExaggeration } from './layer-manager.ts';
-import { applyOverlay, decorationsEnabled } from './overlay-controller.ts';
+import { disposeLayers, refreshLayers, setLayersExaggeration } from './layers-ui.ts';
+import { applyOverlay, decorationsEnabled } from './overlays-ui.ts';
 import { outlineSelection, setSelectionExaggeration } from './selection.ts';
-import { HexMap, type HexFile } from '../hexmap.ts';
-import { Sea, type SeaFile } from '../sea.ts';
-import { Decorations } from '../decorations.ts';
+import { HexMap, type HexFile } from '../map/hexmap.ts';
+import { Sea, type SeaFile } from '../map/sea.ts';
+import { Decorations } from '../map/decorations.ts';
 import type * as THREE from 'three';
 
 const resSelect = $<HTMLSelectElement>('res');

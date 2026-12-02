@@ -6,17 +6,17 @@ import { fetchJson, type Sources } from './app/data.ts';
 import { showError } from './app/status.ts';
 import { initAttribution, registerAttributionFiles, renderAttributionNow } from './app/attribution.ts';
 import { renderLegend } from './app/legend-panel.ts';
-import { renderLayerControls, refreshLayers, activeLayerFiles } from './app/layer-manager.ts';
-import { initOverlayControls, overlayFiles } from './app/overlay-controller.ts';
+import { renderLayerControls, refreshLayers, activeLayerFiles } from './app/layers-ui.ts';
+import { initOverlayControls, overlayFiles } from './app/overlays-ui.ts';
 import { loadRes, initMapControls, currentRes, mapFiles } from './app/map-loader.ts';
 import { loadMunicipalities, initSelectionControls, MUNI_FILES } from './app/selection.ts';
 import { updateFlight } from './app/flight.ts';
 import { initPicking, updateHover } from './app/picking.ts';
 import { initPanel } from './app/panel.ts';
-import { initTour, tourFiles, updateTourFrame } from './app/tour-controller.ts';
+import { initTour, tourFiles, updateTourFrame } from './app/tour-ui.ts';
 import { initLanguage } from './app/language.ts';
 import { initDevtools } from './app/devtools.ts';
-import type { Legend } from './terrain.ts';
+import type { Legend } from './map/terrain.ts';
 
 // Attribution lists these datasets, in this order.
 registerAttributionFiles(mapFiles);

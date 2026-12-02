@@ -8,8 +8,8 @@ import { app } from './state.ts';
 import { scene } from './scene.ts';
 import { fetchJson } from './data.ts';
 import { flyToPoint } from './flight.ts';
-import { DrapedLines, type BoundaryFile } from '../layers.ts';
-import { MunicipalityIndex, municipalityPanel, type MunicipalitiesFile } from '../municipalities.ts';
+import { DrapedLines, type BoundaryFile } from '../map/layers.ts';
+import { MunicipalityIndex, municipalityPanel, type MunicipalitiesFile } from '../features/municipalities.ts';
 
 export const MUNI_FILES = ['boundaries-municipis.json', 'municipalities.json'];
 

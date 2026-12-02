@@ -5,11 +5,11 @@ import { app } from './state.ts';
 import { renderStatus, showError } from './status.ts';
 import { renderAttributionNow } from './attribution.ts';
 import { showLegend } from './legend-panel.ts';
-import { renderLayerControls } from './layer-manager.ts';
-import { renderOverlayOptions, applyOverlay } from './overlay-controller.ts';
+import { renderLayerControls } from './layers-ui.ts';
+import { renderOverlayOptions, applyOverlay } from './overlays-ui.ts';
 import { refreshMuniPanel } from './selection.ts';
 import { markHoverDirty } from './picking.ts';
-import { refreshTourText, tourActive } from './tour-controller.ts';
+import { refreshTourText, tourActive } from './tour-ui.ts';
 import { lang, setLang, onLangChange, applyStatic, type Lang } from '../i18n.ts';
 
 function renderLangButtons(): void {

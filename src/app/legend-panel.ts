@@ -1,7 +1,7 @@
 // The legend box in the side panel.
 import { $, isCompact } from './dom.ts';
-import { TERRAIN_STYLE } from '../terrain.ts';
-import type { OverlayDef, Bin } from '../overlays.ts';
+import { TERRAIN_STYLE } from '../map/terrain.ts';
+import type { OverlayDef, Bin } from '../features/overlays.ts';
 import { t, tr } from '../i18n.ts';
 
 const legendEl = $<HTMLElement>('legend');

@@ -1,4 +1,4 @@
-// Tour mode (for a TV): the controller that runs the stops from ../tour.ts,
+// Tour mode (for a TV): the controller that runs the stops from ../features/tour.ts,
 // its on-screen controls and keyboard shortcuts.
 import * as THREE from 'three';
 import { $, exaggeration } from './dom.ts';
@@ -10,10 +10,10 @@ import { renderAttributionNow } from './attribution.ts';
 import { cancelFlight } from './flight.ts';
 import { setPanelOpen } from './panel.ts';
 import { select, setHover, outlineSelection, clearOutline } from './selection.ts';
-import { project, heightKm } from '../hexmap.ts';
-import type { MunicipalitiesFile } from '../municipalities.ts';
-import type { WaterFile } from '../layers.ts';
-import { buildStops, captionHtml, TourCamera, type PeaksFile, type Stop } from '../tour.ts';
+import { project, heightKm } from '../map/hexmap.ts';
+import type { MunicipalitiesFile } from '../features/municipalities.ts';
+import type { WaterFile } from '../map/layers.ts';
+import { buildStops, captionHtml, TourCamera, type PeaksFile, type Stop } from '../features/tour.ts';
 import { t } from '../i18n.ts';
 
 const DWELL_MS = 11000; // time at each stop after arriving

@@ -4,11 +4,11 @@
 // number in a caption is read from the data files at runtime, with its
 // source. The wording around the numbers is ours; the numbers never are.
 import * as THREE from 'three';
-import type { HexMap } from './hexmap.ts';
+import type { HexMap } from '../map/hexmap.ts';
 import type { MunicipalitiesFile, Municipality } from './municipalities.ts';
-import type { WaterFile } from './layers.ts';
-import type { Legend } from './terrain.ts';
-import { tr, t, fmt, type Bi } from './i18n.ts';
+import type { WaterFile } from '../map/layers.ts';
+import type { Legend } from '../map/terrain.ts';
+import { tr, t, fmt, type Bi } from '../i18n.ts';
 
 export interface PeaksFile {
   elevationSource: string;

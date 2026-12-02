@@ -1,14 +1,14 @@
 // Overlay modes: the "colour by" select, the decorations checkbox and the
-// logic that repaints the hexes. (The overlay definitions are in ../overlays.ts.)
+// logic that repaints the hexes. (The overlay definitions are in ../features/overlays.ts.)
 import { $ } from './dom.ts';
 import { app } from './state.ts';
 import { fetchJson } from './data.ts';
 import { showError } from './status.ts';
 import { renderAttributionNow } from './attribution.ts';
 import { showLegend } from './legend-panel.ts';
-import { OVERLAYS, type OverlayData } from '../overlays.ts';
-import type { MunicipalitiesFile } from '../municipalities.ts';
-import type { WaterFile } from '../layers.ts';
+import { OVERLAYS, type OverlayData } from '../features/overlays.ts';
+import type { MunicipalitiesFile } from '../features/municipalities.ts';
+import type { WaterFile } from '../map/layers.ts';
 import { t, tr } from '../i18n.ts';
 
 const overlaySelect = $<HTMLSelectElement>('overlay');

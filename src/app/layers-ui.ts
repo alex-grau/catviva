@@ -7,11 +7,11 @@ import { scene } from './scene.ts';
 import { fetchJson } from './data.ts';
 import { showError } from './status.ts';
 import { renderAttributionNow } from './attribution.ts';
-import type { HexMap } from '../hexmap.ts';
+import type { HexMap } from '../map/hexmap.ts';
 import {
   DrapedLines, Reservoirs, boundaryLines, RESERVOIR_BINS, RESERVOIR_NO_DATA,
   type BoundaryFile, type RiversFile, type WaterFile,
-} from '../layers.ts';
+} from '../map/layers.ts';
 import { t, type Key } from '../i18n.ts';
 
 const layersEl = $<HTMLElement>('layers');
