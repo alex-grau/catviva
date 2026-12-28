@@ -4,9 +4,9 @@
 // boundaries by CODIMUNI (6-digit INE code incl. check digit).
 //
 // POPULATION: the app uses ONLY f171 (see DATA_PLAN.md). Do not add f321.
-// Density is Idescat's official f262. In bulk mode it equals f171 / f271
-// (checked 2026-12-01 for all 947 municipalities); the script fails if that
-// ever stops holding, because then f262 would rest on another population figure.
+// Density is calculated here as f171 / f271, rounded to 0.1 inh./km². Idescat's
+// own density (f262) is NOT used: since late 2026 the bulk response gives the
+// "2026 (p)" figure, which rests on a different population than f171.
 //
 // `--refresh` (used by the weekly refresh, `npm run data:refresh`): update only
 // the Idescat figures. The ICGC-derived fields (name, comarca) are kept from
@@ -37,9 +37,13 @@ export const INDICATORS = [
   { id: 'f308', key: 'unemployed' },   // Atur registrat (mitjana anual)
   { id: 'f216', key: 'hotelBeds' },    // Places d'hotels
   { id: 'f345', key: 'agriArea' },     // Superfície agrícola utilitzada, ha
-  { id: 'f262', key: 'density' },      // Densitat, hab./km² (official; = f171 / f271)
 ] as const;
 type IndicatorKey = (typeof INDICATORS)[number]['key'];
+
+/** Density is derived, not fetched: f171 / f271 (see the header comment). */
+const DENSITY_ID = 'f171 / f271';
+const DENSITY_LABEL = { ca: 'Densitat de població', en: 'Population density' };
+const DENSITY_UNIT = { ca: 'hab./km²', en: 'inh./km²' };
 
 interface EmexIndicator { id: string; c: string; u?: string; r: string; s?: string; v: string; updated?: string }
 interface EmexBulk {
@@ -158,24 +162,27 @@ async function main() {
     .map(([code, p]) => {
       const v = values.get(code)! as Record<IndicatorKey, number | null>;
       comarques[p.CODICOMAR] = p.NOMCOMAR;
-      // f262 must be consistent with the single population figure f171.
-      if (v.density !== null && v.pop !== null && v.area) {
-        const calc = v.pop / v.area;
-        if (Math.abs(calc - v.density) > Math.max(0.1, calc * 0.001)) {
-          fail(`f262 density ${v.density} for ${code} != f171/f271 = ${round(calc, 1)} — Idescat now bases density on a different population; review DATA_PLAN.md §4`);
-        }
-      }
+      // Density from the single population figure; null if either input is missing.
+      if (v.area !== null && v.area <= 0) fail(`EMEX f271: area ${v.area} for ${code} is not positive`);
+      const density = v.pop !== null && v.area !== null ? round(v.pop / v.area, 1) : null;
       return {
         code,
         name: p.NOMMUNI,
         comarca: p.CODICOMAR,
         ...v,
+        density,
       };
     });
 
+  // Attributed to the population source and year, since that is what it rests on.
+  const indicators = {
+    ...meta,
+    density: { id: DENSITY_ID, label: DENSITY_LABEL, unit: DENSITY_UNIT, year: meta.pop.year, source: meta.pop.source },
+  };
+
   await writeOutput('municipalities.json', {
     populationIndicator: 'f171',
-    indicators: meta,
+    indicators,
     comarques,
     municipalities,
     emexLink: 'https://www.idescat.cat/emex/?id={code}&lang={lang}',
@@ -183,7 +190,7 @@ async function main() {
 
   const totalPop = municipalities.reduce((s, m) => s + (m.pop ?? 0), 0);
   log(`${municipalities.length} municipalities, total f171 population ${totalPop.toLocaleString('en')}`);
-  for (const k of INDICATORS) {
+  for (const k of [...INDICATORS, { id: DENSITY_ID, key: 'density' as const }]) {
     const missing = municipalities.filter((m) => m[k.key] === null).length;
     if (missing) log(`${k.id} (${k.key}): ${missing} municipalities without data (kept as null)`);
   }

@@ -113,14 +113,15 @@ terrain types in a documented lookup table.
   - Checked 2026-12-01: `i=f171,f321,f271,f262,f258&tipus=mun` returns HTTP 200, 78 kB,
     and 947 `cols` with a 947-value vector per indicator. A 6th indicator happened to work too,
     but we stay within the documented 5 per call.
-  - So all indicators take **⌈N/5⌉ requests** in total (3 for the list below), cached in `/data-raw`.
+  - So all indicators take **⌈N/5⌉ requests** per language (3 for the list below), cached in `/data-raw`.
 - **Bulk format:** `fitxes.cols.col[]` = the municipalities in order (`id`, `content` = name).
   `fitxes.indicadors.i[]` = one entry per indicator with `id`, `c` (label), `u` (unit),
   `r` (reference year), `s` (source text) and `v` = comma-separated values in the same order as `cols`.
   `_` means no data. Bulk entries have no per-municipality `l` link.
 - **Common-source caveat (from the docs):** in bulk mode the API uses the source common
   to all areas, so the year/source can differ from a single-municipality request.
-  For example, in bulk mode f271 is labelled 2025, but for Barcelona alone it is 2026 (p).
+  For example, on 2026-12-01 bulk f271 was labelled 2025, but for Barcelona alone it was 2026 (p)
+  (since 2026-12-28 the bulk response also says 2026 (p)).
   We store `r` and `s` exactly as returned by the bulk response.
 - **Single-municipality query (not used by the scripts):** `https://api.idescat.cat/emex/v1/dades.json?id={CODIMUNI}&lang={ca|en}`
   returns all 232 indicators. It was used once, for Barcelona (080193), to find the indicator IDs below.
@@ -134,14 +135,17 @@ anual de l'INE", reference year 2025** (as returned on 2026-12-01).
 `f321` (population by sex) is **not** fetched, so no second population figure
 can sneak in.
 
-**Density uses Idescat's official `f262`** ("Densitat", hab./km²), not a figure
-we calculate. Checked 2026-12-01: in bulk mode f262 is labelled 2025 and equals
-`round(f171 / f271, 1)` for **all 947** municipalities, so it rests on the same
-population as f171. `fetch-municipalities.ts` fails loudly if a municipality's
-f262 ever differs from f171/f271 (by more than 0.1 or 0.1%). That would mean
-Idescat had switched density to another population base.
-(In single-municipality mode f262 is the 2026 (p) figure, based on f321. That's
-why we only use bulk mode.)
+**Density is calculated, not fetched:** `density = round(f171 / f271, 1)`
+inh./km², in `fetch-municipalities.ts`. It is `null` if either input is missing.
+In `municipalities.json` its indicator entry has id `f171 / f271` and the year
+and source of f171, so the site attributes it to the population it rests on.
+
+Idescat's own density, `f262` ("Densitat"), is **not used** (decided 2026-12-28).
+On 2026-12-01 the bulk response labelled f262 2025 and it equalled
+`round(f171 / f271, 1)` for all 947 municipalities. Checked 2026-12-28: bulk
+f262 (and f271) are now labelled "2026 (p)" while f171 is still 2025, and f262
+differs from f171 / f271 for 802 of 947 municipalities, so it rests on another
+population figure. Using it would break the one-population rule above.
 
 ### Indicators fetched
 
@@ -158,7 +162,7 @@ why we only use bulk mode.)
 | 2 | f308 | Registered unemployment, annual mean | people |
 | 2 | f216 | Hotel beds | beds |
 | 3 | f345 | Used agricultural area | ha |
-| 3 | f262 | Density (official, = f171 / f271) | inh./km² |
+| – | *(derived)* | Density = f171 / f271, calculated by the script | inh./km² |
 
 The age groups (f167, f28, f29) and f73 come from the same census as f171,
 so their shares are computed against f171. Missing values stay `null` and are
@@ -300,7 +304,7 @@ Portbou are outside the boundary but pass the rules, so they may be French hills
 | `landcover-legend.json` | 3: pixel class → official code, name, our terrain group | 3 kB |
 | `boundaries-catalunya.json` | 2 (1:250 000) | 0.6 MB |
 | `boundaries-comarques.json`, `boundaries-municipis.json` | 2 (1:1 000 000, 4 decimals) | 0.8 / 2.3 MB |
-| `municipalities.json` | 4 (f171 as the only population figure; official f262 density) | 0.2 MB |
+| `municipalities.json` | 4 (f171 as the only population figure; density calculated as f171 / f271) | 0.2 MB |
 | `water.json` | 6a standing water (42 reservoirs, 95 lakes) + 5a ACA readings | 0.2 MB |
 | `rivers.json` | 6a, rivers ≥ 20 km, simplified to ~30 m | 0.4 MB |
 | `peaks.json` | 6b + 1 (11,088 peaks) | 0.8 MB |
