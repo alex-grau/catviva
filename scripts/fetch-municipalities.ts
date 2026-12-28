@@ -7,8 +7,17 @@
 // Density is Idescat's official f262. In bulk mode it equals f171 / f271
 // (checked 2026-12-01 for all 947 municipalities); the script fails if that
 // ever stops holding, because then f262 would rest on another population figure.
+//
+// `--refresh` (used by the weekly refresh, `npm run data:refresh`): update only
+// the Idescat figures. The ICGC-derived fields (name, comarca) are kept from
+// the committed public/data/municipalities.json instead of downloading the
+// boundaries again: they only change with a full `npm run data`, and
+// datacloud.icgc.cat does not answer from GitHub-hosted runners (connection
+// timeout). The EMEX municipality list must still match exactly.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
-  fetchCached, readJson, writeOutput, registerSources, downloadDate, fail, log, round, IDESCAT_TERMS,
+  fetchCached, readJson, writeOutput, registerSources, downloadDate, fail, log, round, IDESCAT_TERMS, OUT_DIR,
 } from './lib/common.ts';
 import { BOUNDARY_FILES, fetchBoundaryFile } from './fetch-boundaries.ts';
 
@@ -64,7 +73,41 @@ function parseValue(s: string, id: string): number | null {
   return n;
 }
 
+interface IcgcProps { NOMMUNI: string; CODICOMAR: string; NOMCOMAR: string }
+
+/** Municipality code → ICGC name and comarca, from the 1:50 000 boundaries. */
+async function icgcFromBoundaries(): Promise<Map<string, IcgcProps>> {
+  const mun = await fetchBoundaryFile(BOUNDARY_FILES.municipis50k);
+  return new Map(mun.features.map((f) => [String(f.properties.CODIMUNI), {
+    NOMMUNI: String(f.properties.NOMMUNI),
+    CODICOMAR: String(f.properties.CODICOMAR),
+    NOMCOMAR: String(f.properties.NOMCOMAR),
+  }]));
+}
+
+/** The same, read back from the committed municipalities.json (`--refresh`). */
+async function icgcFromPreviousOutput(): Promise<Map<string, IcgcProps>> {
+  const path = join(OUT_DIR, 'municipalities.json');
+  if (!existsSync(path)) fail('--refresh needs an existing public/data/municipalities.json — run the full `npm run data` first');
+  const prev = await readJson<{
+    comarques?: Record<string, string>;
+    municipalities?: { code?: string; name?: string; comarca?: string }[];
+  }>(path);
+  if (!prev.comarques || !Array.isArray(prev.municipalities) || prev.municipalities.length !== 947) {
+    fail('public/data/municipalities.json does not have 947 municipalities and a comarques table — run the full `npm run data`');
+  }
+  const out = new Map<string, IcgcProps>();
+  for (const m of prev.municipalities) {
+    const nomComar = m.comarca === undefined ? undefined : prev.comarques[m.comarca];
+    if (!m.code || !m.name || !m.comarca || !nomComar) fail(`public/data/municipalities.json: incomplete entry ${JSON.stringify(m).slice(0, 80)}`);
+    out.set(m.code, { NOMMUNI: m.name, CODICOMAR: m.comarca, NOMCOMAR: nomComar });
+  }
+  log('names and comarques kept from public/data/municipalities.json (--refresh)');
+  return out;
+}
+
 async function main() {
+  const refresh = process.argv.includes('--refresh');
   console.log('▶ municipalities (Idescat EMEX)');
   const batches: string[][] = [];
   for (let i = 0; i < INDICATORS.length; i += MAX_PER_CALL) {
@@ -104,17 +147,17 @@ async function main() {
   }
 
   // Join to ICGC municipalities by CODIMUNI; every code must match both ways.
-  const mun = await fetchBoundaryFile(BOUNDARY_FILES.municipis50k);
-  const icgc = new Map(mun.features.map((f) => [String(f.properties.CODIMUNI), f.properties]));
-  for (const code of values.keys()) if (!icgc.has(code)) fail(`EMEX municipality ${code} not in ICGC boundaries`);
-  for (const code of icgc.keys()) if (!values.has(code)) fail(`ICGC municipality ${code} not in EMEX`);
+  const icgc = refresh ? await icgcFromPreviousOutput() : await icgcFromBoundaries();
+  const hint = refresh ? ' — the municipality list changed; run the full `npm run data`' : '';
+  for (const code of values.keys()) if (!icgc.has(code)) fail(`EMEX municipality ${code} not in ICGC boundaries${hint}`);
+  for (const code of icgc.keys()) if (!values.has(code)) fail(`ICGC municipality ${code} not in EMEX${hint}`);
 
   const comarques: Record<string, string> = {};
   const municipalities = [...icgc.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([code, p]) => {
       const v = values.get(code)! as Record<IndicatorKey, number | null>;
-      comarques[String(p.CODICOMAR)] = String(p.NOMCOMAR);
+      comarques[p.CODICOMAR] = p.NOMCOMAR;
       // f262 must be consistent with the single population figure f171.
       if (v.density !== null && v.pop !== null && v.area) {
         const calc = v.pop / v.area;
@@ -124,8 +167,8 @@ async function main() {
       }
       return {
         code,
-        name: String(p.NOMMUNI),
-        comarca: String(p.CODICOMAR),
+        name: p.NOMMUNI,
+        comarca: p.CODICOMAR,
         ...v,
       };
     });

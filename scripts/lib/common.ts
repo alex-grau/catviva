@@ -67,7 +67,10 @@ export async function fetchCached(
   try {
     res = await fetch(url, { headers: { 'User-Agent': 'catalunya-viva-data-scripts' } });
   } catch (e) {
-    fail(`network error fetching ${url}: ${(e as Error).message}`);
+    // fetch() only says "fetch failed"; the reason (timeout, DNS…) is in `cause`.
+    const cause = (e as Error).cause as { code?: string; message?: string } | undefined;
+    const why = cause ? ` (${cause.code ?? cause.message})` : '';
+    fail(`network error fetching ${url}: ${(e as Error).message}${why}`);
   }
   if (!res.ok) fail(`HTTP ${res.status} for ${url} — has the source moved? Check DATA_PLAN.md`);
   const type = res.headers.get('content-type') ?? '';

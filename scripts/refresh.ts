@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const steps: [string, ...string[]][] = [
-  ['fetch-municipalities.ts'],
+  ['fetch-municipalities.ts', '--refresh'],
   ['fetch-water.ts', '--aca-only'],
 ];
 for (const [script, ...args] of steps) {
