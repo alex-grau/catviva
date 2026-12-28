@@ -43,3 +43,11 @@ Built with Vite, TypeScript, Three.js and H3 (`h3-js`). It is a static site
 with no backend, hosted on GitHub Pages.
 
 The project description and plan are in `SPEC.md`.
+
+## Licence
+
+The code is released under the [MIT License](LICENSE).
+
+The data in `public/data` is not covered by it: each file keeps the licence
+of its official source (for example CC BY 4.0 for ICGC data), as listed in
+`public/data/sources.json`.
