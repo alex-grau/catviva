@@ -109,21 +109,21 @@
       "publisher": "Institut d'Estadística de Catalunya (Idescat)",
       "url": "https://api.idescat.cat/emex/v1/dades.json?i=f171,f271,f258,f73,f385&tipus=mun&lang=ca",
       "licence": "Idescat API terms of use (attribution required)",
-      "downloaded": "2026-12-01"
+      "downloaded": "2026-12-28"
     },
     {
       "name": "Idescat, El municipi en xifres (EMEX) — f167,f28,f29,f308,f216",
       "publisher": "Institut d'Estadística de Catalunya (Idescat)",
       "url": "https://api.idescat.cat/emex/v1/dades.json?i=f167,f28,f29,f308,f216&tipus=mun&lang=ca",
       "licence": "Idescat API terms of use (attribution required)",
-      "downloaded": "2026-12-01"
+      "downloaded": "2026-12-28"
     },
     {
-      "name": "Idescat, El municipi en xifres (EMEX) — f345,f262",
+      "name": "Idescat, El municipi en xifres (EMEX) — f345",
       "publisher": "Institut d'Estadística de Catalunya (Idescat)",
-      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f345,f262&tipus=mun&lang=ca",
+      "url": "https://api.idescat.cat/emex/v1/dades.json?i=f345&tipus=mun&lang=ca",
       "licence": "Idescat API terms of use (attribution required)",
-      "downloaded": "2026-12-01"
+      "downloaded": "2026-12-28"
     }
   ],
   "peaks.json": [
@@ -202,8 +202,8 @@
       "publisher": "Agència Catalana de l'Aigua (ACA)",
       "url": "https://analisi.transparenciacatalunya.cat/d/gn9e-3qhr",
       "licence": "Llicència oberta d'ús d'informació – Catalunya",
-      "downloaded": "2026-12-01",
-      "note": "Latest reading per reservoir. API: https://analisi.transparenciacatalunya.cat/resource/gn9e-3qhr.json?$where=dia%20%3E%3D%20'2026-11-17'&$order=dia DESC&$limit=1000"
+      "downloaded": "2026-12-28",
+      "note": "Latest reading per reservoir. API: https://analisi.transparenciacatalunya.cat/resource/gn9e-3qhr.json?$where=dia%20%3E%3D%20'2026-12-14'&$order=dia DESC&$limit=1000"
     }
   ]
 }
